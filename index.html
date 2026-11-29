@@ -617,6 +617,24 @@ h2,h3,h4{letter-spacing:-.01em}
   .sv-chip:disabled{opacity:.28;cursor:not-allowed}
   .sv-chip.dk{min-width:44px;font-size:.78rem;font-weight:700}
   .sv-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .sv-row{position:relative}
+  .sv-attr{flex-basis:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+  .sv-arow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .sv-arow>span{min-width:56px;font-weight:700;font-size:.84rem}
+  .sv-achips{display:flex;gap:4px;flex-wrap:wrap}
+  .sv-a{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;font-size:.78rem;cursor:pointer}
+  .sv-a.on{background:linear-gradient(135deg,#d4a017,#f3c64b);border-color:#d4a017;color:#2a1d00}
+  .sv-x.on{border-color:#d4a017;color:#d4a017;background:transparent}
+  .kp-ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+  .kp-ctl select{background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+  .kp{display:grid;grid-template-columns:1fr 70px 1fr;gap:8px 10px;align-items:center;background:#0b0c10;border-radius:18px;padding:18px;color:#f2f2f2;max-width:620px}
+  .kp-h{font-weight:900;font-size:1.1rem}.kp-h.a{color:#f3c64b;text-align:right}.kp-h.b{color:#6fe0c1}
+  .kp-l{text-align:center;font-size:.78rem;color:#aab}
+  .kp-bar{position:relative;height:34px;border-radius:8px;background:#ffffff0d;overflow:hidden;display:flex;align-items:center}
+  .kp-bar i{position:absolute;top:0;bottom:0;border-radius:8px}
+  .kp-bar b{position:relative;z-index:1;font-size:1.15rem;font-weight:900;padding:0 12px;color:#fff}
+  .kp-bar.a i{right:0;background:linear-gradient(90deg,#c58a00,#e0a62b)}.kp-bar.a{justify-content:flex-end}
+  .kp-bar.b i{left:0;background:linear-gradient(90deg,#3bb89a,#68d7bb)}
   .sv-res{margin-top:22px}
   .sv-res h4{margin:16px 0 6px}
   .sv-res table{width:100%;border-collapse:collapse;font-size:.82rem}
@@ -4892,6 +4910,9 @@ const SV={sid:null,draft:{},lane:'TOP'};
 const SV_LANES=['TOP','JUG','MID','ADC','SUP'];
 const SV_LABEL={TOP:'탑',JUG:'정글',MID:'미드',ADC:'원딜',SUP:'서폿'};
 const SV_TIERS=[1,2,3,4,5,6,7,8];
+const SV_ATTR=[['lane','라인전'],['fight','교전'],['champ','챔프폭'],['ops','운영'],['comm','소통'],['vis','시야']];
+const SVX={open:{},cmp:{lane:'TOP',a:'',b:''}};
+function svAttr(lane,pid){const a=(SV.draft._a=SV.draft._a||{});const l=(a[lane]=a[lane]||{});return (l[pid]=l[pid]||{});}
 function svLoad(sv){if(SV.sid===sv.id)return;SV.sid=sv.id;try{SV.draft=JSON.parse(localStorage.getItem('lol_sv_'+sv.id)||'{}')||{};}catch(e){SV.draft={};}}
 function svSave(){try{localStorage.setItem('lol_sv_'+SV.sid,JSON.stringify(SV.draft));}catch(e){}}
 function svElig(sv,lane){return ((sv.lanes||{})[lane]||[]).map(id=>players.find(p=>p.id===id)).filter(Boolean);}
@@ -4910,7 +4931,8 @@ function svMean(sv){
     const rows=svElig(sv,l).map(p=>{
       const vals=(sv.ballots||[]).map(b=>b[l]&&b[l][p.id]).filter(t=>t>0);
       const dist={};vals.forEach(t=>dist[t]=(dist[t]||0)+1);
-      return {p,n:vals.length,mean:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,dist};
+      const at={};SV_ATTR.forEach(([k])=>{const v=(sv.ballots||[]).map(b=>b.a&&b.a[l]&&b.a[l][p.id]&&b.a[l][p.id][k]).filter(x=>x>0);at[k]=v.length?{m:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null;});
+      return {p,n:vals.length,mean:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,dist,at};
     });
     rows.sort((a,b)=>(a.mean==null)-(b.mean==null)||a.mean-b.mean);
     // 제안 티어: 순위 기준 1~4티어 2명씩, 나머지는 평균 반올림(5티어 이상)
@@ -4924,10 +4946,20 @@ function svResHtml(sv){
   return `<div class="sv-res"><h3>설문 결과 (순현님만 보여요)</h3><div class="sv-desc">참여 ${ (sv.voted||[]).length }명 · 평균이 낮을수록 높은 티어예요. "제안 티어"는 평균 순위를 1~4티어 2명씩, 나머지는 5티어 이상으로 나눈 값이에요.</div>`+
   SV_LANES.map(l=>{
     const rows=m[l];if(!rows.length)return '';
-    return `<h4>${SV_LABEL[l]}</h4><div style="overflow-x:auto"><table><tr><th>#</th><th>선수</th><th>현재</th><th>평균</th><th>제안</th><th>응답</th><th>분포 (티어:표)</th></tr>`+rows.map((x,i)=>{
+    return `<h4>${SV_LABEL[l]}</h4><div style="overflow-x:auto"><table><tr><th>#</th><th>선수</th><th>현재</th><th>평균</th><th>제안</th><th>응답</th><th>분포 (티어:표)</th>${SV_ATTR.map(a=>'<th>'+a[1]+'</th>').join('')}</tr>`+rows.map((x,i)=>{
       const cur=(x.p.tiers||{})[l],sug=x.sug;const cls=sug==null||cur==null?'':(sug<cur?'up':sug>cur?'dn':'');
-      return `<tr><td>${i+1}</td><td>${escapeHtml(x.p.name)}</td><td>${cur??'-'}</td><td>${x.mean==null?'-':x.mean.toFixed(2)}</td><td class="${cls}">${sug==null?'-':sug+'티어'}</td><td>${x.n}</td><td>${Object.keys(x.dist).sort().map(t=>t+':'+x.dist[t]).join(' ')||'-'}</td></tr>`;}).join('')+`</table></div>`;
-  }).join('')+`</div>`;
+      return `<tr><td>${i+1}</td><td>${escapeHtml(x.p.name)}</td><td>${cur??'-'}</td><td>${x.mean==null?'-':x.mean.toFixed(2)}</td><td class="${cls}">${sug==null?'-':sug+'티어'}</td><td>${x.n}</td><td>${Object.keys(x.dist).sort().map(t=>t+':'+x.dist[t]).join(' ')||'-'}</td>${SV_ATTR.map(([k])=>'<td>'+(x.at[k]?x.at[k].m.toFixed(1)+'<small style="opacity:.5"> ('+x.at[k].n+')</small>':'-')+'</td>').join('')}</tr>`;}).join('')+`</table></div>`;
+  }).join('')+svCompareHtml(sv,m)+`</div>`;
+}
+function svCompareHtml(sv,m){
+  const c=SVX.cmp;const rows=m[c.lane]||[];
+  if(!rows.find(r=>r.p.id===c.a))c.a=rows[0]?rows[0].p.id:'';
+  if(!rows.find(r=>r.p.id===c.b))c.b=rows[1]?rows[1].p.id:(rows[0]?rows[0].p.id:'');
+  const A=rows.find(r=>r.p.id===c.a),B=rows.find(r=>r.p.id===c.b);
+  const opt=(sel)=>rows.map(r=>`<option value="${r.p.id}" ${r.p.id===sel?'selected':''}>${escapeHtml(r.p.name)}</option>`).join('');
+  const bar=(x,side)=>{const v=x&&x.m!=null?x.m:null;return `<div class="kp-bar ${side}"><i style="width:${v==null?0:Math.round(v*10)}%"></i><b>${v==null?'-':v.toFixed(1)}</b></div>`;};
+  return `<h4>KEY PLAYERS 비교</h4><div class="kp-ctl"><select id="svCl">${SV_LANES.map(l=>`<option value="${l}" ${l===c.lane?'selected':''}>${SV_LABEL[l]}</option>`).join('')}</select><select id="svCa">${opt(c.a)}</select><span>vs</span><select id="svCb">${opt(c.b)}</select></div>
+  ${A&&B?`<div class="kp"><div class="kp-h a">${escapeHtml(A.p.name)}</div><div></div><div class="kp-h b">${escapeHtml(B.p.name)}</div>`+SV_ATTR.map(([k,lb])=>`${bar(A.at[k],'a')}<span class="kp-l">${lb}</span>${bar(B.at[k],'b')}`).join('')+`</div><div class="sv-desc">점수는 응답자 평균(10점 만점)이에요. 평가가 없는 항목은 "-"로 보여요.</div>`:'<div class="sv-desc">비교할 선수가 없어요.</div>'}`;
 }
 function renderSurvey(){
   svNav();
@@ -4946,13 +4978,18 @@ function renderSurvey(){
     const lane=SV.lane,els=svElig(sv,lane),d=(SV.draft[lane]=SV.draft[lane]||{}),cnt=svCounts(lane);
     const lanes=SV_LANES.map(l=>{const e=svElig(sv,l),dd=SV.draft[l]||{},done=e.filter(p=>dd[p.id]!=null).length;return `<button type="button" class="sv-lane${l===lane?' on':''}${e.length&&done===e.length?' ok':''}" data-svl="${l}">${SV_LABEL[l]}<small>${done}/${e.length}</small></button>`;}).join('');
     const caps='<div class="sv-caps">'+[1,2,3,4].map(t=>`<span class="${(cnt[t]||0)>=2?'full':''}">${t}티어 ${cnt[t]||0}/2</span>`).join('')+'<span>5티어~ 인원 제한 없음</span></div>';
-    const rows=els.map(p=>`<div class="sv-row"><b>${escapeHtml(p.name)}</b><div class="sv-chips">${SV_TIERS.map(t=>`<button type="button" class="sv-chip${d[p.id]===t?' on':''}" data-pid="${p.id}" data-t="${t}" ${(t<=4&&(cnt[t]||0)>=2&&d[p.id]!==t)?'disabled':''}>${t}</button>`).join('')}<button type="button" class="sv-chip dk${d[p.id]===0?' on':''}" data-pid="${p.id}" data-t="0">모름</button></div></div>`).join('');
-    body=`<div class="sv-desc">라인마다 선수들의 실력 티어를 매겨 주세요. 1~4티어는 라인마다 <b>2명씩</b>, 5티어부터는 인원 제한이 없어요. 잘 모르는 선수는 "모름"을 고르세요. 한 라인을 시작하면 그 라인은 끝까지 매겨야 하고, 건너뛸 라인은 그대로 두면 돼요. 내 이름도 목록에 있어요(익명 유지를 위해 본인도 포함돼요).</div><div class="sv-lanes">${lanes}</div>${caps}${rows||'<div class="sv-desc">이 라인에 평가할 선수가 없어요.</div>'}<div class="sv-actions"><button type="button" class="btn" id="svClear">이 라인 초기화</button><button type="button" class="btn primary" id="svSubmit">제출하기</button></div>`;
+    const rows=els.map(p=>{const at=(((SV.draft._a||{})[lane]||{})[p.id])||{},nat=Object.keys(at).length,key=lane+p.id,op=!!SVX.open[key];
+      const panel=op?`<div class="sv-attr">`+SV_ATTR.map(([k,lb])=>`<div class="sv-arow"><span>${lb}</span><div class="sv-achips">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button type="button" class="sv-a${at[k]===v?' on':''}" data-apid="${p.id}" data-ak="${k}" data-av="${v}">${v}</button>`).join('')}</div></div>`).join('')+`</div>`:'';
+      return `<div class="sv-row"><b>${escapeHtml(p.name)}</b><div class="sv-chips">${SV_TIERS.map(t=>`<button type="button" class="sv-chip${d[p.id]===t?' on':''}" data-pid="${p.id}" data-t="${t}" ${(t<=4&&(cnt[t]||0)>=2&&d[p.id]!==t)?'disabled':''}>${t}</button>`).join('')}<button type="button" class="sv-chip dk${d[p.id]===0?' on':''}" data-pid="${p.id}" data-t="0">모름</button><button type="button" class="sv-chip dk sv-x${nat?' on':''}" data-xpid="${p.id}">상세${nat?' '+nat+'/6':''}</button></div>${panel}</div>`;}).join('');
+    body=`<div class="sv-desc">라인마다 선수들의 실력 티어를 매겨 주세요. 1~4티어는 라인마다 <b>2명씩</b>, 5티어부터는 인원 제한이 없어요. 잘 모르는 선수는 "모름"을 고르세요. "상세" 버튼을 누르면 라인전·교전·챔프폭·운영·소통·시야를 10점 만점으로 더 자세히 평가할 수 있어요(선택). 한 라인을 시작하면 그 라인의 티어는 끝까지 매겨야 하고, 건너뛸 라인은 그대로 두면 돼요. 내 이름도 목록에 있어요(익명 유지를 위해 본인도 포함돼요).</div><div class="sv-lanes">${lanes}</div>${caps}${rows||'<div class="sv-desc">이 라인에 평가할 선수가 없어요.</div>'}<div class="sv-actions"><button type="button" class="btn" id="svClear">이 라인 초기화</button><button type="button" class="btn primary" id="svSubmit">제출하기</button></div>`;
   }
   el.innerHTML=`<section class="card sv-card"><h3>티어 설문 (익명)</h3><div class="sv-desc" style="margin-bottom:8px">${sv.open?'진행 중':'마감'} · ${voted}명 참여</div>${body}${adminBar}</section>${isDev?`<section class="card sv-card">${svResHtml(sv)}</section>`:''}`;
   el.querySelectorAll('[data-svl]').forEach(b=>b.onclick=()=>{SV.lane=b.dataset.svl;renderSurvey();});
   el.querySelectorAll('.sv-chip').forEach(b=>b.onclick=()=>{const pid=b.dataset.pid,t=+b.dataset.t,dd=(SV.draft[SV.lane]=SV.draft[SV.lane]||{});if(dd[pid]===t)delete dd[pid];else dd[pid]=t;svSave();const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
-  const clr=el.querySelector('#svClear');if(clr)clr.onclick=()=>{SV.draft[SV.lane]={};svSave();renderSurvey();};
+  el.querySelectorAll('[data-xpid]').forEach(b=>b.onclick=()=>{const k=SV.lane+b.dataset.xpid;SVX.open[k]=!SVX.open[k];const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
+  el.querySelectorAll('.sv-a').forEach(b=>b.onclick=()=>{const a=svAttr(SV.lane,b.dataset.apid),k=b.dataset.ak,v=+b.dataset.av;if(a[k]===v)delete a[k];else a[k]=v;svSave();const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
+  const cl=el.querySelector('#svCl');if(cl){cl.onchange=()=>{SVX.cmp.lane=cl.value;SVX.cmp.a=SVX.cmp.b='';renderSurvey();};el.querySelector('#svCa').onchange=e=>{SVX.cmp.a=e.target.value;renderSurvey();};el.querySelector('#svCb').onchange=e=>{SVX.cmp.b=e.target.value;renderSurvey();};}
+  const clr=el.querySelector('#svClear');if(clr)clr.onclick=()=>{SV.draft[SV.lane]={};if(SV.draft._a)SV.draft._a[SV.lane]={};svSave();renderSurvey();};
   const sub=el.querySelector('#svSubmit');if(sub)sub.onclick=svSubmit;
   const tg=el.querySelector('#svToggle');if(tg)tg.onclick=()=>svAdmin('toggle');
   const rs=el.querySelector('#svReset');if(rs)rs.onclick=()=>svAdmin('reset');
@@ -4979,6 +5016,8 @@ function svSubmit(){
     const c={};for(const p of els){const t=d[p.id];if(t>0&&t<=4)c[t]=(c[t]||0)+1;}
     if(Object.values(c).some(x=>x>2)){alert(SV_LABEL[l]+' 라인에서 1~4티어는 2명씩만 가능해요.');SV.lane=l;renderSurvey();return;}
     ballot[l]={};els.forEach(p=>ballot[l][p.id]=d[p.id]);done++;
+    const aa=(SV.draft._a||{})[l]||{};const ao={};els.forEach(p=>{const q=aa[p.id];if(q&&Object.keys(q).length)ao[p.id]={...q};});
+    if(Object.keys(ao).length){ballot.a=ballot.a||{};ballot.a[l]=ao;}
   }
   if(!done){alert('최소 한 라인은 끝까지 매겨 주세요.');return;}
   if(!confirm(`${done}개 라인 응답을 제출할까요? 제출하면 수정할 수 없어요.`))return;
