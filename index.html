@@ -812,18 +812,22 @@ h2,h3,h4{letter-spacing:-.01em}
   .sk-nx{background-image:linear-gradient(100deg,var(--a),var(--b),var(--c),var(--a));background-size:200% 100%;animation:skFlow 8s linear infinite;-webkit-background-clip:text;background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent;text-decoration:none!important;filter:drop-shadow(0 0 .42em color-mix(in srgb,var(--b) 30%,transparent))}
   :root[data-theme="light"] .sk-nx{filter:drop-shadow(0 .5px .6px color-mix(in srgb,var(--c) 30%,transparent))}
   /* 이름 가독성: 배경 스킨 위에 테마색 그라데이션 스크림을 깔아 이름 쪽만 차분하게 눌러줘요 (어떤 이름 꾸밈 × 배경 조합이든 대비 확보) */
-  :root{--pill-bg:rgba(10,12,20,.80);--pill-ink:#F4F5F9}
-  :root[data-theme="light"]{--pill-bg:rgba(255,255,255,.88);--pill-ink:#0F1722}
+  :root{--pill-bg:rgba(10,12,20,.66);--pill-ink:#F4F5F9}
+  :root[data-theme="light"]{--pill-bg:rgba(255,255,255,.74);--pill-ink:#0F1722}
   .vs-cell[class*="sk-b-"]{position:relative;isolation:isolate}
-  .vs-cell[class*="sk-b-"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(90deg,var(--pill-bg) 0%,var(--pill-bg) 40%,transparent 88%)}
-  .vs-cell.red[class*="sk-b-"]::before{background:linear-gradient(270deg,var(--pill-bg) 0%,var(--pill-bg) 40%,transparent 88%)}
+  .vs-cell[class*="sk-b-"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(90deg,var(--pill-bg) 0%,var(--pill-bg) 14%,transparent 58%)}
+  .vs-cell.red[class*="sk-b-"]::before{background:linear-gradient(270deg,var(--pill-bg) 0%,var(--pill-bg) 14%,transparent 58%)}
   .vs-cell[class*="sk-b-"] .vs-name{color:var(--pill-ink)}
   .vs-cell[class*="sk-b-"] .vs-name>.nm-pill>span:not([class*="sk-n"]){color:var(--pill-ink)}
   .modal[class*="sk-b-"] .prof-head{position:relative;isolation:isolate;padding:10px 16px;margin:-10px -16px 6px;border-radius:14px}
-  .modal[class*="sk-b-"] .prof-head::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(90deg,var(--pill-bg) 0%,var(--pill-bg) 55%,transparent 100%)}
+  .modal[class*="sk-b-"] .prof-head::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(90deg,var(--pill-bg) 0%,var(--pill-bg) 20%,transparent 75%)}
   .modal[class*="sk-b-"] .prof-head .prof-big:not([class*="sk-n"]){color:var(--pill-ink)}
-  @media(max-width:820px){.vs-cell.red[class*="sk-b-"]::before{background:linear-gradient(90deg,var(--pill-bg) 0%,var(--pill-bg) 55%,transparent 100%)}}
+  @media(max-width:820px){.vs-cell.red[class*="sk-b-"]::before{background:linear-gradient(90deg,var(--pill-bg) 0%,var(--pill-bg) 18%,transparent 70%)}}
   .vs-stk{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;font-size:.72rem;font-weight:800;line-height:1.5;vertical-align:middle}
+  .vs-cell[class*="sk-b-"] .vs-stk{background:rgba(10,12,20,.82)!important;color:var(--win)}
+  .vs-cell[class*="sk-b-"] .vs-stk.l{color:#ff8a7a}
+  :root[data-theme="light"] .vs-cell[class*="sk-b-"] .vs-stk{background:rgba(255,255,255,.9)!important}
+  :root[data-theme="light"] .vs-cell[class*="sk-b-"] .vs-stk.l{color:#c0392b}
   .vs-stk.w{color:var(--win);background:color-mix(in srgb,var(--win) 16%,transparent)}
   .vs-stk.l{color:var(--loss);background:color-mix(in srgb,var(--loss) 16%,transparent)}
   .sk-tx{background-image:linear-gradient(100deg,var(--a) 20%,var(--b) 50%,var(--c) 80%,var(--a));background-size:220% 100%;animation:skFlow 7s linear infinite;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;font-weight:800}
