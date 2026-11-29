@@ -4921,7 +4921,7 @@ function svMine(sv){return !!(myName&&(sv.voted||[]).includes(myName));}
 function svNav(){
   const sv=remote.tierSurvey,nav=document.getElementById('navSurvey'),dot=document.getElementById('svDot');
   if(!nav)return;
-  const show=!!sv&&(sv.open||devUnlocked());
+  const show=devUnlocked()||(!!sv&&sv.open);
   nav.style.display=show?'':'none';
   if(dot)dot.classList.toggle('on',!!sv&&sv.open&&!svMine(sv));
 }
