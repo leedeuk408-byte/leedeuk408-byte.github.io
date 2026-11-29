@@ -334,6 +334,7 @@ document.documentElement.setAttribute('data-theme',t);})();
   .view{display:none}
   .main[data-view="lobby"] #viewLobby,.main[data-view="match"] #viewMatch,.main[data-view="dev"] #viewDev,.main[data-view="champ"] #viewChamp{display:block}
   .main[data-view="prof"] #viewProf{display:block}
+  .main[data-view="survey"] #viewSurvey{display:block}
   .main[data-view="rank"] #viewRank{display:block}
   .rk-pod{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 16px}.rk-p{border:1px solid var(--line);background:var(--panel-2);border-radius:16px;padding:14px 10px;text-align:center}.rk-p .m{font-size:1.5rem}.rk-p b{display:block;font-size:1.02rem;margin:4px 0 2px}.rk-p small{color:var(--ink-dim);font-size:.78rem}.rk-p.r1{border-color:#E8A91C;background:linear-gradient(180deg,color-mix(in srgb,#E8A91C 16%,var(--panel-2)),var(--panel-2))}
   .rk-tbl th:nth-child(2),.rk-tbl td:nth-child(2){text-align:left}.rk-me td{font-weight:800;background:color-mix(in srgb,var(--ink) 6%,transparent)}.rk-dim td{opacity:.5}@media(max-width:560px){.rk-pod{grid-template-columns:1fr}}
@@ -597,6 +598,30 @@ h2,h3,h4{letter-spacing:-.01em}
   .vs-bar-track i.blue{background:#6F8BFF}.vs-bar-track i.red{background:#FF6B5E}
   .vs-cell{border-radius:16px;min-height:62px}
   /* champion tier view */
+  .sv-card{padding:22px}
+  .sv-card h3{margin:0 0 6px;font-size:1.25rem}
+  .sv-card .sv-desc{color:var(--ink-dim);font-size:.86rem;line-height:1.6}
+  .sv-lanes{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
+  .sv-lane{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 14px;font-weight:700;font-size:.88rem;cursor:pointer}
+  .sv-lane.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+  .sv-lane small{opacity:.7;margin-left:5px;font-weight:600}
+  .sv-lane.ok small{color:var(--win)}
+  .sv-caps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px;font-size:.78rem}
+  .sv-caps span{padding:3px 9px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-dim)}
+  .sv-caps span.full{color:#e0705e;border-color:#e0705e66}
+  .sv-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+  .sv-row b{min-width:84px}
+  .sv-chips{display:flex;gap:5px;flex-wrap:wrap}
+  .sv-chip{min-width:34px;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font-weight:800;cursor:pointer}
+  .sv-chip.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+  .sv-chip:disabled{opacity:.28;cursor:not-allowed}
+  .sv-chip.dk{min-width:44px;font-size:.78rem;font-weight:700}
+  .sv-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .sv-res{margin-top:22px}
+  .sv-res h4{margin:16px 0 6px}
+  .sv-res table{width:100%;border-collapse:collapse;font-size:.82rem}
+  .sv-res th,.sv-res td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .sv-res td.up{color:var(--win)} .sv-res td.dn{color:#e0705e}
   .ix-sec{margin-bottom:24px}
   .ix-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 2px 12px}
   .ix-head small{display:block;color:var(--ink-dim);font-size:.78rem;margin-top:2px}
@@ -1277,6 +1302,7 @@ window.addEventListener('unhandledrejection',function(e){show('promise: '+(e.rea
       <button type="button" class="nav-btn" data-view="champ" id="navChamp"><span class="nav-ic" aria-hidden="true"></span>챔피언 티어</button>
       <button type="button" class="nav-btn" data-view="rank" id="navRank"><span class="nav-ic" aria-hidden="true"></span>랭킹</button>
       <button type="button" class="nav-btn" data-view="prof" id="navProf"><span class="nav-ic" aria-hidden="true"></span>분석</button>
+      <button type="button" class="nav-btn" data-view="survey" id="navSurvey" style="display:none"><span class="nav-ic" aria-hidden="true"></span>티어 설문<i class="nav-dot" id="svDot"></i></button>
       <button type="button" class="nav-btn" id="navShop">상점</button>
       <button type="button" class="nav-btn" data-open="statsBtn"><span class="nav-ic" aria-hidden="true"></span>전체 통계</button>
       <button type="button" class="nav-btn" data-open="hofBtn"><span class="nav-ic" aria-hidden="true"></span>명예의 전당</button>
@@ -1362,6 +1388,7 @@ window.addEventListener('unhandledrejection',function(e){show('promise: '+(e.rea
   <section id="viewChamp" class="view"><div id="champPanel"></div></section>
   <section id="viewProf" class="view"><div id="profPanel"></div></section>
   <section id="viewRank" class="view"><div id="rankPanel"></div></section>
+  <section id="viewSurvey" class="view"><div id="surveyPanel"></div></section>
   <section id="viewDev" class="view"><div id="devPanel" style="display:none"></div></section>
 
   <section id="viewMatch" class="view"><div class="empty-match" id="emptyMatch">아직 진행 중인 매치가 없어요.<br>대기실에서 선수를 고르고 팀을 만들어 보세요.</div>
@@ -1650,6 +1677,7 @@ onSnapshot(sessionRef, (snap)=>{
   remote.itemQueue = data.itemQueue || [];
   remote.currentMatch = data.currentMatch || null;
   remote.vote = data.vote || null;
+  remote.tierSurvey = data.tierSurvey || null;
   remote.currentAuction = data.currentAuction || null;
   remote.currentDraft = data.currentDraft || null;
   remote.riotImported = data.riotImported || [];
@@ -1680,6 +1708,7 @@ onSnapshot(sessionRef, (snap)=>{
   renderRoster();
   if(typeof renderDevPanel==='function')renderDevPanel();
   if(typeof maybeResolveVote==='function')maybeResolveVote();
+  try{renderSurvey();}catch(e){console.warn('survey',e);}
   renderSharedMatchArea();
 }, (err)=>{ console.error('Firestore 읽기 실패',err); if(window.__showErr)window.__showErr('서버 데이터를 못 읽었어요 ['+(err&&err.code||'?')+'] '+(err&&err.message||err)); });
 // refresh the clock-offset ping once on load (in case the doc already existed and the bootstrap branch above didn't run)
@@ -4857,6 +4886,109 @@ function ixBind(el){
   const dots=[...el.querySelectorAll('#ixDots i')];
   sc.addEventListener('scroll',()=>{const w=sc.firstElementChild?sc.firstElementChild.getBoundingClientRect().width+12:1;const i=Math.min(dots.length-1,Math.round(sc.scrollLeft/w));dots.forEach((d,j)=>d.classList.toggle('on',j===i));},{passive:true});
   const cb=el.querySelector('#ixLast');if(cb)cb.onchange=()=>{IXS.showLast=cb.checked;el.querySelector('.ix-sec').classList.toggle('nolast',!cb.checked);};
+}
+/* ===== 티어 설문 (익명, 라인별) ===== */
+const SV={sid:null,draft:{},lane:'TOP'};
+const SV_LANES=['TOP','JUG','MID','ADC','SUP'];
+const SV_LABEL={TOP:'탑',JUG:'정글',MID:'미드',ADC:'원딜',SUP:'서폿'};
+const SV_TIERS=[1,2,3,4,5,6,7,8];
+function svLoad(sv){if(SV.sid===sv.id)return;SV.sid=sv.id;try{SV.draft=JSON.parse(localStorage.getItem('lol_sv_'+sv.id)||'{}')||{};}catch(e){SV.draft={};}}
+function svSave(){try{localStorage.setItem('lol_sv_'+SV.sid,JSON.stringify(SV.draft));}catch(e){}}
+function svElig(sv,lane){return ((sv.lanes||{})[lane]||[]).map(id=>players.find(p=>p.id===id)).filter(Boolean);}
+function svCounts(lane){const c={};Object.values(SV.draft[lane]||{}).forEach(t=>{if(t>0)c[t]=(c[t]||0)+1;});return c;}
+function svMine(sv){return !!(myName&&(sv.voted||[]).includes(myName));}
+function svNav(){
+  const sv=remote.tierSurvey,nav=document.getElementById('navSurvey'),dot=document.getElementById('svDot');
+  if(!nav)return;
+  const show=!!sv&&(sv.open||devUnlocked());
+  nav.style.display=show?'':'none';
+  if(dot)dot.classList.toggle('on',!!sv&&sv.open&&!svMine(sv));
+}
+function svMean(sv){
+  const out={};
+  SV_LANES.forEach(l=>{
+    const rows=svElig(sv,l).map(p=>{
+      const vals=(sv.ballots||[]).map(b=>b[l]&&b[l][p.id]).filter(t=>t>0);
+      const dist={};vals.forEach(t=>dist[t]=(dist[t]||0)+1);
+      return {p,n:vals.length,mean:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,dist};
+    });
+    rows.sort((a,b)=>(a.mean==null)-(b.mean==null)||a.mean-b.mean);
+    // 제안 티어: 순위 기준 1~4티어 2명씩, 나머지는 평균 반올림(5티어 이상)
+    let r=0;rows.forEach(x=>{if(x.mean==null){x.sug=null;return;}x.sug=r<8?Math.floor(r/2)+1:Math.min(8,Math.max(5,Math.round(x.mean)));r++;});
+    out[l]=rows;
+  });
+  return out;
+}
+function svResHtml(sv){
+  const m=svMean(sv);
+  return `<div class="sv-res"><h3>설문 결과 (순현님만 보여요)</h3><div class="sv-desc">참여 ${ (sv.voted||[]).length }명 · 평균이 낮을수록 높은 티어예요. "제안 티어"는 평균 순위를 1~4티어 2명씩, 나머지는 5티어 이상으로 나눈 값이에요.</div>`+
+  SV_LANES.map(l=>{
+    const rows=m[l];if(!rows.length)return '';
+    return `<h4>${SV_LABEL[l]}</h4><div style="overflow-x:auto"><table><tr><th>#</th><th>선수</th><th>현재</th><th>평균</th><th>제안</th><th>응답</th><th>분포 (티어:표)</th></tr>`+rows.map((x,i)=>{
+      const cur=(x.p.tiers||{})[l],sug=x.sug;const cls=sug==null||cur==null?'':(sug<cur?'up':sug>cur?'dn':'');
+      return `<tr><td>${i+1}</td><td>${escapeHtml(x.p.name)}</td><td>${cur??'-'}</td><td>${x.mean==null?'-':x.mean.toFixed(2)}</td><td class="${cls}">${sug==null?'-':sug+'티어'}</td><td>${x.n}</td><td>${Object.keys(x.dist).sort().map(t=>t+':'+x.dist[t]).join(' ')||'-'}</td></tr>`;}).join('')+`</table></div>`;
+  }).join('')+`</div>`;
+}
+function renderSurvey(){
+  svNav();
+  const el=document.getElementById('surveyPanel');if(!el)return;
+  const sv=remote.tierSurvey,isDev=devUnlocked();
+  if(!sv){el.innerHTML=isDev?`<section class="card sv-card"><h3>티어 설문</h3><div class="sv-desc">아직 진행 중인 설문이 없어요. 시작하면 현재 명단과 라인별 티어를 기준으로 익명 설문이 열려요.</div><div class="sv-actions"><button type="button" class="btn" id="svStart">설문 시작</button></div></section>`:'<section class="card sv-card"><h3>티어 설문</h3><div class="sv-desc">진행 중인 설문이 없어요.</div></section>';
+    const b=el.querySelector('#svStart');if(b)b.onclick=svStart;return;}
+  svLoad(sv);
+  const mine=svMine(sv),voted=(sv.voted||[]).length;
+  let body='';
+  const adminBar=isDev?`<div class="sv-actions"><button type="button" class="btn" id="svToggle">${sv.open?'설문 마감':'설문 다시 열기'}</button><button type="button" class="btn" id="svReset">설문 삭제(처음부터)</button></div>`:'';
+  if(!sv.open){body=`<div class="sv-desc">설문이 마감됐어요. 참여해 주셔서 고마워요! (총 ${voted}명 참여)</div>`;}
+  else if(mine){body=`<div class="sv-desc">✅ 응답이 제출됐어요. 고마워요! 지금까지 ${voted}명이 참여했어요. (응답은 이름과 분리돼 저장돼서, 누가 뭘 골랐는지는 알 수 없어요.)</div>`;}
+  else if(!myName){body='<div class="sv-desc">먼저 이름을 설정해 주세요. (한 사람당 한 번만 참여할 수 있어요.)</div>';}
+  else{
+    const lane=SV.lane,els=svElig(sv,lane),d=(SV.draft[lane]=SV.draft[lane]||{}),cnt=svCounts(lane);
+    const lanes=SV_LANES.map(l=>{const e=svElig(sv,l),dd=SV.draft[l]||{},done=e.filter(p=>dd[p.id]!=null).length;return `<button type="button" class="sv-lane${l===lane?' on':''}${e.length&&done===e.length?' ok':''}" data-svl="${l}">${SV_LABEL[l]}<small>${done}/${e.length}</small></button>`;}).join('');
+    const caps='<div class="sv-caps">'+[1,2,3,4].map(t=>`<span class="${(cnt[t]||0)>=2?'full':''}">${t}티어 ${cnt[t]||0}/2</span>`).join('')+'<span>5티어~ 인원 제한 없음</span></div>';
+    const rows=els.map(p=>`<div class="sv-row"><b>${escapeHtml(p.name)}</b><div class="sv-chips">${SV_TIERS.map(t=>`<button type="button" class="sv-chip${d[p.id]===t?' on':''}" data-pid="${p.id}" data-t="${t}" ${(t<=4&&(cnt[t]||0)>=2&&d[p.id]!==t)?'disabled':''}>${t}</button>`).join('')}<button type="button" class="sv-chip dk${d[p.id]===0?' on':''}" data-pid="${p.id}" data-t="0">모름</button></div></div>`).join('');
+    body=`<div class="sv-desc">라인마다 선수들의 실력 티어를 매겨 주세요. 1~4티어는 라인마다 <b>2명씩</b>, 5티어부터는 인원 제한이 없어요. 잘 모르는 선수는 "모름"을 고르세요. 한 라인을 시작하면 그 라인은 끝까지 매겨야 하고, 건너뛸 라인은 그대로 두면 돼요. 내 이름도 목록에 있어요(익명 유지를 위해 본인도 포함돼요).</div><div class="sv-lanes">${lanes}</div>${caps}${rows||'<div class="sv-desc">이 라인에 평가할 선수가 없어요.</div>'}<div class="sv-actions"><button type="button" class="btn" id="svClear">이 라인 초기화</button><button type="button" class="btn primary" id="svSubmit">제출하기</button></div>`;
+  }
+  el.innerHTML=`<section class="card sv-card"><h3>티어 설문 (익명)</h3><div class="sv-desc" style="margin-bottom:8px">${sv.open?'진행 중':'마감'} · ${voted}명 참여</div>${body}${adminBar}</section>${isDev?`<section class="card sv-card">${svResHtml(sv)}</section>`:''}`;
+  el.querySelectorAll('[data-svl]').forEach(b=>b.onclick=()=>{SV.lane=b.dataset.svl;renderSurvey();});
+  el.querySelectorAll('.sv-chip').forEach(b=>b.onclick=()=>{const pid=b.dataset.pid,t=+b.dataset.t,dd=(SV.draft[SV.lane]=SV.draft[SV.lane]||{});if(dd[pid]===t)delete dd[pid];else dd[pid]=t;svSave();const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
+  const clr=el.querySelector('#svClear');if(clr)clr.onclick=()=>{SV.draft[SV.lane]={};svSave();renderSurvey();};
+  const sub=el.querySelector('#svSubmit');if(sub)sub.onclick=svSubmit;
+  const tg=el.querySelector('#svToggle');if(tg)tg.onclick=()=>svAdmin('toggle');
+  const rs=el.querySelector('#svReset');if(rs)rs.onclick=()=>svAdmin('reset');
+}
+function svStart(){
+  if(!devUnlocked())return;
+  const lanes={};SV_LANES.forEach(l=>{lanes[l]=players.filter(p=>p.tiers&&p.tiers[l]!=null&&!(p.laneOff&&p.laneOff[l])).map(p=>p.id);});
+  const n=new Set(Object.values(lanes).flat()).size;
+  if(!confirm(`현재 명단 기준으로 익명 티어 설문을 시작할까요? (대상 ${n}명, 라인별 목록으로 구성)`))return;
+  runTransaction(db,async(tx)=>{tx.update(sessionRef,{tierSurvey:{id:Date.now().toString(36),open:true,createdAt:Date.now(),lanes,voted:[],ballots:[]}});}).catch(e=>alert(e&&e.message?e.message:'시작에 실패했어요.'));
+}
+function svAdmin(kind){
+  if(!devUnlocked())return;
+  if(kind==='reset'){if(!confirm('설문과 지금까지의 응답을 모두 삭제할까요? 되돌릴 수 없어요.'))return;runTransaction(db,async(tx)=>{tx.update(sessionRef,{tierSurvey:null});}).catch(e=>alert(e.message));return;}
+  runTransaction(db,async(tx)=>{const sn=await tx.get(sessionRef);const s=(sn.data()||{}).tierSurvey;if(!s)return;tx.update(sessionRef,{tierSurvey:{...s,open:!s.open}});}).catch(e=>alert(e.message));
+}
+function svSubmit(){
+  const sv=remote.tierSurvey;if(!sv||!sv.open)return;
+  if(!myName){alert('먼저 이름을 설정해 주세요.');return;}
+  const ballot={};let done=0;
+  for(const l of SV_LANES){
+    const els=svElig(sv,l),d=SV.draft[l]||{};if(!Object.keys(d).length)continue;
+    if(els.some(p=>d[p.id]==null)){alert(SV_LABEL[l]+' 라인에 아직 고르지 않은 선수가 있어요. 끝까지 매기거나 "이 라인 초기화"로 건너뛰어 주세요.');SV.lane=l;renderSurvey();return;}
+    const c={};for(const p of els){const t=d[p.id];if(t>0&&t<=4)c[t]=(c[t]||0)+1;}
+    if(Object.values(c).some(x=>x>2)){alert(SV_LABEL[l]+' 라인에서 1~4티어는 2명씩만 가능해요.');SV.lane=l;renderSurvey();return;}
+    ballot[l]={};els.forEach(p=>ballot[l][p.id]=d[p.id]);done++;
+  }
+  if(!done){alert('최소 한 라인은 끝까지 매겨 주세요.');return;}
+  if(!confirm(`${done}개 라인 응답을 제출할까요? 제출하면 수정할 수 없어요.`))return;
+  runTransaction(db,async(tx)=>{
+    const sn=await tx.get(sessionRef);const s=(sn.data()||{}).tierSurvey;
+    if(!s||!s.open||s.id!==sv.id)throw new Error('설문이 닫혔거나 바뀌었어요.');
+    if((s.voted||[]).includes(myName))throw new Error('이미 참여했어요.');
+    const b=[...(s.ballots||[])];b.splice(Math.floor(Math.random()*(b.length+1)),0,ballot); // 응답 순서를 섞어서 이름과 연결되지 않게
+    tx.update(sessionRef,{tierSurvey:{...s,voted:[...(s.voted||[]),myName],ballots:b}});
+  }).then(()=>{try{localStorage.removeItem('lol_sv_'+sv.id);}catch(e){}alert('제출했어요. 고마워요!');}).catch(e=>alert(e&&e.message?e.message:'제출에 실패했어요.'));
 }
 function renderProf(){
   const el=document.getElementById('profPanel');if(!el)return;
