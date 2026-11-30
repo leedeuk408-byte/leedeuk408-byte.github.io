@@ -4915,7 +4915,7 @@ const SV_LANES=['TOP','JUG','MID','ADC','SUP'];
 const SV_LABEL={TOP:'탑',JUG:'정글',MID:'미드',ADC:'원딜',SUP:'서폿'};
 const SV_TIERS=[1,2,3,4,5,6,7,8];
 const SV_ATTR=[['lane','라인전'],['fight','교전'],['champ','챔프폭'],['ops','운영'],['comm','소통'],['vis','시야']];
-const SVX={open:{},cmp:{lane:'TOP',a:'',b:''}};
+const SVX={open:{},cmp:{lane:'TOP',a:'',b:''},ind:{i:0,lane:'TOP'}};
 function svAttrN(lane,pid){const a=(((SV.draft._a||{})[lane]||{})[pid])||{};return SV_ATTR.filter(([k])=>a[k]>0).length;}
 function svPDone(lane,pid){const t=(SV.draft[lane]||{})[pid];return t===0||(t>4)||(t>0&&svAttrN(lane,pid)===SV_ATTR.length);}
 function svAttr(lane,pid){const a=(SV.draft._a=SV.draft._a||{});const l=(a[lane]=a[lane]||{});return (l[pid]=l[pid]||{});}
@@ -4955,7 +4955,15 @@ function svResHtml(sv){
     return `<h4>${SV_LABEL[l]}</h4><div style="overflow-x:auto"><table><tr><th>#</th><th>선수</th><th>현재</th><th>평균</th><th>제안</th><th>응답</th><th>분포 (티어:표)</th>${SV_ATTR.map(a=>'<th>'+a[1]+'</th>').join('')}</tr>`+rows.map((x,i)=>{
       const cur=(x.p.tiers||{})[l],sug=x.sug;const cls=sug==null||cur==null?'':(sug<cur?'up':sug>cur?'dn':'');
       return `<tr><td>${i+1}</td><td>${escapeHtml(x.p.name)}</td><td>${cur??'-'}</td><td>${x.mean==null?'-':x.mean.toFixed(2)}</td><td class="${cls}">${sug==null?'-':sug+'티어'}</td><td>${x.n}</td><td>${Object.keys(x.dist).sort().map(t=>t+':'+x.dist[t]).join(' ')||'-'}</td>${SV_ATTR.map(([k])=>'<td>'+(x.at[k]?x.at[k].m.toFixed(1)+'<small style="opacity:.5"> ('+x.at[k].n+')</small>':'-')+'</td>').join('')}</tr>`;}).join('')+`</table></div>`;
-  }).join('')+svCompareHtml(sv,m)+`</div>`;
+  }).join('')+svCompareHtml(sv,m)+svIndHtml(sv)+`</div>`;
+}
+function svIndHtml(sv){
+  const bs=sv.ballots||[];if(!bs.length)return '';
+  const q=SVX.ind;if(q.i>=bs.length)q.i=0;
+  const b=bs[q.i]||{};
+  const lanes=SV_LANES.filter(l=>b[l]);if(!lanes.includes(q.lane))q.lane=lanes[0]||q.lane;
+  const rows=b[q.lane]?svElig(sv,q.lane).map(p=>({p,t:b[q.lane][p.id],a:(((b.a||{})[q.lane])||{})[p.id]})).filter(x=>x.t!=null).sort((x,y)=>((x.t||99)-(y.t||99))):[];
+  return `<h4>개별 응답 보기 (이름 없음)</h4><div class="sv-desc">누가 낸 응답인지는 저장돼 있지 않아요. 새 응답이 들어오면 번호가 바뀔 수 있어요.</div><div class="kp-ctl"><select id="svIi">${bs.map((_,i)=>`<option value="${i}" ${i===q.i?'selected':''}>응답 ${i+1}</option>`).join('')}</select><select id="svIl">${SV_LANES.map(l=>`<option value="${l}" ${l===q.lane?'selected':''} ${b[l]?'':'disabled'}>${SV_LABEL[l]}${b[l]?'':' (미응답)'}</option>`).join('')}</select></div>`+(rows.length?`<div style="overflow-x:auto"><table><tr><th>선수</th><th>티어</th>${SV_ATTR.map(a=>'<th>'+a[1]+'</th>').join('')}</tr>`+rows.map(x=>`<tr><td>${escapeHtml(x.p.name)}</td><td>${x.t===0?'모름':x.t}</td>${SV_ATTR.map(([k])=>'<td>'+(x.a&&x.a[k]?x.a[k]:'-')+'</td>').join('')}</tr>`).join('')+`</table></div>`:'<div class="sv-desc">이 응답은 이 라인을 건너뛰었어요.</div>');
 }
 function svCompareHtml(sv,m){
   const c=SVX.cmp;const rows=m[c.lane]||[];
@@ -4994,6 +5002,7 @@ function renderSurvey(){
   el.querySelectorAll('.sv-chip').forEach(b=>b.onclick=()=>{const pid=b.dataset.pid,t=+b.dataset.t,dd=(SV.draft[SV.lane]=SV.draft[SV.lane]||{});if(dd[pid]===t)delete dd[pid];else dd[pid]=t;svSave();const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
   el.querySelectorAll('[data-xpid]').forEach(b=>b.onclick=()=>{const k=SV.lane+b.dataset.xpid;SVX.open[k]=!SVX.open[k];const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
   el.querySelectorAll('.sv-a').forEach(b=>b.onclick=()=>{const a=svAttr(SV.lane,b.dataset.apid),k=b.dataset.ak,v=+b.dataset.av;if(k==='*'){SV_ATTR.forEach(([kk])=>a[kk]=v);}else if(a[k]===v)delete a[k];else a[k]=v;svSave();const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
+  const ii=el.querySelector('#svIi');if(ii){ii.onchange=()=>{SVX.ind.i=+ii.value;renderSurvey();};el.querySelector('#svIl').onchange=e=>{SVX.ind.lane=e.target.value;renderSurvey();};}
   const cl=el.querySelector('#svCl');if(cl){cl.onchange=()=>{SVX.cmp.lane=cl.value;SVX.cmp.a=SVX.cmp.b='';renderSurvey();};el.querySelector('#svCa').onchange=e=>{SVX.cmp.a=e.target.value;renderSurvey();};el.querySelector('#svCb').onchange=e=>{SVX.cmp.b=e.target.value;renderSurvey();};}
   const clr=el.querySelector('#svClear');if(clr)clr.onclick=()=>{SV.draft[SV.lane]={};if(SV.draft._a)SV.draft._a[SV.lane]={};svSave();renderSurvey();};
   const sub=el.querySelector('#svSubmit');if(sub)sub.onclick=svSubmit;const ed=el.querySelector('#svEdit');if(ed)ed.onclick=()=>{SV.editing=true;renderSurvey();};
