@@ -626,6 +626,7 @@ h2,h3,h4{letter-spacing:-.01em}
   .sv-achips{display:flex;gap:4px;flex-wrap:wrap}
   .sv-a{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;font-size:.78rem;cursor:pointer}
   .sv-a.on{background:linear-gradient(135deg,#d4a017,#f3c64b);border-color:#d4a017;color:#2a1d00}
+  .sv-x.need{border-color:#e0705e;color:#e0705e}
   .sv-x.on{border-color:#d4a017;color:#d4a017;background:transparent}
   .kp-ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
   .kp-ctl select{background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
@@ -4914,6 +4915,8 @@ const SV_LABEL={TOP:'탑',JUG:'정글',MID:'미드',ADC:'원딜',SUP:'서폿'};
 const SV_TIERS=[1,2,3,4,5,6,7,8];
 const SV_ATTR=[['lane','라인전'],['fight','교전'],['champ','챔프폭'],['ops','운영'],['comm','소통'],['vis','시야']];
 const SVX={open:{},cmp:{lane:'TOP',a:'',b:''}};
+function svAttrN(lane,pid){const a=(((SV.draft._a||{})[lane]||{})[pid])||{};return SV_ATTR.filter(([k])=>a[k]>0).length;}
+function svPDone(lane,pid){const t=(SV.draft[lane]||{})[pid];return t===0||(t>0&&svAttrN(lane,pid)===SV_ATTR.length);}
 function svAttr(lane,pid){const a=(SV.draft._a=SV.draft._a||{});const l=(a[lane]=a[lane]||{});return (l[pid]=l[pid]||{});}
 function svLoad(sv){if(SV.sid===sv.id)return;SV.sid=sv.id;try{SV.draft=JSON.parse(localStorage.getItem('lol_sv_'+sv.id)||'{}')||{};}catch(e){SV.draft={};}}
 function svSave(){try{localStorage.setItem('lol_sv_'+SV.sid,JSON.stringify(SV.draft));}catch(e){}}
@@ -4978,18 +4981,18 @@ function renderSurvey(){
   else if(!myName){body='<div class="sv-desc">먼저 이름을 설정해 주세요. (한 사람당 한 번만 참여할 수 있어요.)</div>';}
   else{
     const lane=SV.lane,els=svElig(sv,lane),d=(SV.draft[lane]=SV.draft[lane]||{}),cnt=svCounts(lane);
-    const lanes=SV_LANES.map(l=>{const e=svElig(sv,l),dd=SV.draft[l]||{},done=e.filter(p=>dd[p.id]!=null).length;return `<button type="button" class="sv-lane${l===lane?' on':''}${e.length&&done===e.length?' ok':''}" data-svl="${l}">${SV_LABEL[l]}<small>${done}/${e.length}</small></button>`;}).join('');
+    const lanes=SV_LANES.map(l=>{const e=svElig(sv,l),dd=SV.draft[l]||{},done=e.filter(p=>dd[p.id]!=null&&svPDone(l,p.id)).length;return `<button type="button" class="sv-lane${l===lane?' on':''}${e.length&&done===e.length?' ok':''}" data-svl="${l}">${SV_LABEL[l]}<small>${done}/${e.length}</small></button>`;}).join('');
     const caps='<div class="sv-caps">'+[1,2,3,4].map(t=>`<span class="${(cnt[t]||0)>=2?'full':''}">${t}티어 ${cnt[t]||0}/2</span>`).join('')+'<span>5티어~ 인원 제한 없음</span></div>';
     const rows=els.map(p=>{const at=(((SV.draft._a||{})[lane]||{})[p.id])||{},nat=Object.keys(at).length,key=lane+p.id,op=!!SVX.open[key];
-      const panel=op?`<div class="sv-attr">`+SV_ATTR.map(([k,lb])=>`<div class="sv-arow"><span>${lb}</span><div class="sv-achips">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button type="button" class="sv-a${at[k]===v?' on':''}" data-apid="${p.id}" data-ak="${k}" data-av="${v}">${v}</button>`).join('')}</div></div>`).join('')+`</div>`:'';
-      return `<div class="sv-row"><b>${escapeHtml(p.name)}</b><div class="sv-chips">${SV_TIERS.map(t=>`<button type="button" class="sv-chip${d[p.id]===t?' on':''}" data-pid="${p.id}" data-t="${t}" ${(t<=4&&(cnt[t]||0)>=2&&d[p.id]!==t)?'disabled':''}>${t}</button>`).join('')}<button type="button" class="sv-chip dk${d[p.id]===0?' on':''}" data-pid="${p.id}" data-t="0">모름</button><button type="button" class="sv-chip dk sv-x${nat?' on':''}" data-xpid="${p.id}">상세${nat?' '+nat+'/6':''}</button></div>${panel}</div>`;}).join('');
-    body=`<div class="sv-desc">라인마다 선수들의 실력 티어를 매겨 주세요. 1~4티어는 라인마다 <b>2명씩</b>, 5티어부터는 인원 제한이 없어요. 잘 모르는 선수는 "모름"을 고르세요. "상세" 버튼을 누르면 라인전·교전·챔프폭·운영·소통·시야를 10점 만점으로 더 자세히 평가할 수 있어요(선택). 한 라인을 시작하면 그 라인의 티어는 끝까지 매겨야 하고, 건너뛸 라인은 그대로 두면 돼요. 내 이름도 목록에 있어요(익명 유지를 위해 본인도 포함돼요).</div><div class="sv-lanes">${lanes}</div>${caps}${rows||'<div class="sv-desc">이 라인에 평가할 선수가 없어요.</div>'}<div class="sv-actions"><button type="button" class="ghost" id="svClear">이 라인 초기화</button><button type="button" class="primary" id="svSubmit">제출하기</button></div>`;
+      const panel=(op&&d[p.id]!==0)?`<div class="sv-attr"><div class="sv-arow"><span>한 번에</span><div class="sv-achips">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button type="button" class="sv-a sv-all" data-apid="${p.id}" data-ak="*" data-av="${v}">${v}</button>`).join('')}</div><small style="color:var(--ink-dim)">누르면 6항목이 같은 점수로 채워져요. 이후 항목별로 고치세요.</small></div>`+SV_ATTR.map(([k,lb])=>`<div class="sv-arow"><span>${lb}</span><div class="sv-achips">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button type="button" class="sv-a${at[k]===v?' on':''}" data-apid="${p.id}" data-ak="${k}" data-av="${v}">${v}</button>`).join('')}</div></div>`).join('')+`</div>`:'';
+      return `<div class="sv-row"><b>${escapeHtml(p.name)}</b><div class="sv-chips">${SV_TIERS.map(t=>`<button type="button" class="sv-chip${d[p.id]===t?' on':''}" data-pid="${p.id}" data-t="${t}" ${(t<=4&&(cnt[t]||0)>=2&&d[p.id]!==t)?'disabled':''}>${t}</button>`).join('')}<button type="button" class="sv-chip dk${d[p.id]===0?' on':''}" data-pid="${p.id}" data-t="0">모름</button>${d[p.id]===0?'<button type="button" class="sv-chip dk" disabled>상세 생략</button>':`<button type="button" class="sv-chip dk sv-x${nat===6?' on':(d[p.id]>0?' need':'')}" data-xpid="${p.id}">상세 ${nat}/6${nat===6?' ✓':''}</button>`}</div>${panel}</div>`;}).join('');
+    body=`<div class="sv-desc">라인마다 선수들의 실력 티어를 매겨 주세요. 1~4티어는 라인마다 <b>2명씩</b>, 5티어부터는 인원 제한이 없어요. 잘 모르는 선수는 "모름"을 고르세요. 티어를 고른 선수는 <b>"상세"</b>(라인전·교전·챔프폭·운영·소통·시야, 10점 만점)도 모두 매겨야 해요. 잘 모르는 선수는 "모름"을 고르면 상세는 생략돼요. 한 라인을 시작하면 그 라인은 끝까지 해야 하고, 건너뛸 라인은 그대로 두면 돼요. 내 이름도 목록에 있어요(익명 유지를 위해 본인도 포함돼요).</div><div class="sv-lanes">${lanes}</div>${caps}${rows||'<div class="sv-desc">이 라인에 평가할 선수가 없어요.</div>'}<div class="sv-actions"><button type="button" class="ghost" id="svClear">이 라인 초기화</button><button type="button" class="primary" id="svSubmit">제출하기</button></div>`;
   }
   el.innerHTML=`<section class="card sv-card"><h3>티어 설문 (익명)</h3><div class="sv-desc" style="margin-bottom:8px">${sv.open?'진행 중':'마감'} · ${voted}명 참여</div>${body}${adminBar}</section>${isDev?`<section class="card sv-card">${svResHtml(sv)}</section>`:''}`;
   el.querySelectorAll('[data-svl]').forEach(b=>b.onclick=()=>{SV.lane=b.dataset.svl;renderSurvey();});
   el.querySelectorAll('.sv-chip').forEach(b=>b.onclick=()=>{const pid=b.dataset.pid,t=+b.dataset.t,dd=(SV.draft[SV.lane]=SV.draft[SV.lane]||{});if(dd[pid]===t)delete dd[pid];else dd[pid]=t;svSave();const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
   el.querySelectorAll('[data-xpid]').forEach(b=>b.onclick=()=>{const k=SV.lane+b.dataset.xpid;SVX.open[k]=!SVX.open[k];const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
-  el.querySelectorAll('.sv-a').forEach(b=>b.onclick=()=>{const a=svAttr(SV.lane,b.dataset.apid),k=b.dataset.ak,v=+b.dataset.av;if(a[k]===v)delete a[k];else a[k]=v;svSave();const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
+  el.querySelectorAll('.sv-a').forEach(b=>b.onclick=()=>{const a=svAttr(SV.lane,b.dataset.apid),k=b.dataset.ak,v=+b.dataset.av;if(k==='*'){SV_ATTR.forEach(([kk])=>a[kk]=v);}else if(a[k]===v)delete a[k];else a[k]=v;svSave();const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
   const cl=el.querySelector('#svCl');if(cl){cl.onchange=()=>{SVX.cmp.lane=cl.value;SVX.cmp.a=SVX.cmp.b='';renderSurvey();};el.querySelector('#svCa').onchange=e=>{SVX.cmp.a=e.target.value;renderSurvey();};el.querySelector('#svCb').onchange=e=>{SVX.cmp.b=e.target.value;renderSurvey();};}
   const clr=el.querySelector('#svClear');if(clr)clr.onclick=()=>{SV.draft[SV.lane]={};if(SV.draft._a)SV.draft._a[SV.lane]={};svSave();renderSurvey();};
   const sub=el.querySelector('#svSubmit');if(sub)sub.onclick=svSubmit;
@@ -5017,8 +5020,10 @@ function svSubmit(){
     if(els.some(p=>d[p.id]==null)){alert(SV_LABEL[l]+' 라인에 아직 고르지 않은 선수가 있어요. 끝까지 매기거나 "이 라인 초기화"로 건너뛰어 주세요.');SV.lane=l;renderSurvey();return;}
     const c={};for(const p of els){const t=d[p.id];if(t>0&&t<=4)c[t]=(c[t]||0)+1;}
     if(Object.values(c).some(x=>x>2)){alert(SV_LABEL[l]+' 라인에서 1~4티어는 2명씩만 가능해요.');SV.lane=l;renderSurvey();return;}
+    const lack=els.find(p=>d[p.id]>0&&svAttrN(l,p.id)<SV_ATTR.length);
+    if(lack){alert(SV_LABEL[l]+' 라인 · '+lack.name+' 선수의 "상세" 6항목을 모두 매겨 주세요. (잘 모르면 "모름"을 고르면 생략돼요)');SV.lane=l;SVX.open[l+lack.id]=true;renderSurvey();return;}
     ballot[l]={};els.forEach(p=>ballot[l][p.id]=d[p.id]);done++;
-    const aa=(SV.draft._a||{})[l]||{};const ao={};els.forEach(p=>{const q=aa[p.id];if(q&&Object.keys(q).length)ao[p.id]={...q};});
+    const aa=(SV.draft._a||{})[l]||{};const ao={};els.forEach(p=>{const q=aa[p.id];if(d[p.id]>0&&q&&Object.keys(q).length)ao[p.id]={...q};});
     if(Object.keys(ao).length){ballot.a=ballot.a||{};ballot.a[l]=ao;}
   }
   if(!done){alert('최소 한 라인은 끝까지 매겨 주세요.');return;}
