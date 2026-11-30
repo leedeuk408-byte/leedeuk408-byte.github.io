@@ -4958,9 +4958,17 @@ function svDistHtml(dist,n){
   const mx=Math.max(...SV_TIERS.map(t=>dist[t]||0),1);
   return `<div class="sv-dist">${SV_TIERS.map(t=>{const c=dist[t]||0;return `<span class="${c?'on':''}" title="${t}티어 ${c}명"><em>${c||''}</em><i style="height:${c?Math.max(4,Math.round(c/mx*30)):2}px"></i><u>${t}</u></span>`;}).join('')}</div>`;
 }
+function svWhoHtml(sv){
+  const v=sv.voted||[],ids=new Set();SV_LANES.forEach(l=>((sv.lanes||{})[l]||[]).forEach(i=>ids.add(i)));
+  const roster=[...ids].map(i=>players.find(p=>p.id===i)).filter(Boolean).map(p=>p.name);
+  const no=roster.filter(n=>!v.includes(n));
+  const chip=(n,c)=>`<span style="display:inline-block;margin:2px 4px 2px 0;padding:3px 9px;border-radius:999px;border:1px solid var(--line);font-size:.8rem;${c}">${escapeHtml(n)}</span>`;
+  return `<div class="sv-desc" style="margin:8px 0 0"><b>참여 ${v.length}명</b> (누가 참여했는지만 보여요. 무엇을 골랐는지는 저장돼 있지 않아요)</div><div>${v.map(n=>chip(n,'background:var(--ink);color:var(--panel);border-color:var(--ink)')).join('')||'<span class="sv-desc">아직 없어요</span>'}</div><div class="sv-desc" style="margin:8px 0 0"><b>아직 안 함 ${no.length}명</b></div><div>${no.map(n=>chip(n,'color:var(--ink-dim)')).join('')||'<span class="sv-desc">모두 참여했어요</span>'}</div>`;
+}
 function svResHtml(sv){
   const m=svMean(sv);
   return `<div class="sv-res"><h3>설문 결과 (순현님만 보여요)</h3><div class="sv-desc">참여 ${ (sv.voted||[]).length }명 · 평균이 낮을수록 높은 티어예요. "제안 티어"는 평균 순위를 1~4티어 2명씩, 나머지는 5티어 이상으로 나눈 값이에요.</div>`+
+  svWhoHtml(sv)+
   `<div class="sv-lanes" style="margin:10px 0">${[['agg','집계'],['cmp','KEY PLAYERS 비교'],['ind','개별 응답']].map(([k,lb])=>`<button type="button" class="sv-lane${SVX.tab===k?' on':''}" data-svtab="${k}">${lb}</button>`).join('')}</div>`+
   (SVX.tab==='cmp'?svCompareHtml(sv,m):SVX.tab==='ind'?svIndHtml(sv):`<div class="sv-lanes" style="margin:6px 0">${SV_LANES.map(l=>`<button type="button" class="sv-lane${SVX.al===l?' on':''}" data-sval="${l}">${SV_LABEL[l]}</button>`).join('')}</div>`+
   SV_LANES.filter(l=>l===SVX.al).map(l=>{
