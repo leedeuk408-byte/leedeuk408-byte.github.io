@@ -4927,7 +4927,7 @@ function svPDone(lane,pid){const t=(SV.draft[lane]||{})[pid];return t===0||(t>4)
 function svAttr(lane,pid){const a=(SV.draft._a=SV.draft._a||{});const l=(a[lane]=a[lane]||{});return (l[pid]=l[pid]||{});}
 function svLoad(sv){if(SV.sid===sv.id)return;SV.sid=sv.id;try{SV.draft=JSON.parse(localStorage.getItem('lol_sv_'+sv.id)||'{}')||{};}catch(e){SV.draft={};}}
 function svSave(){try{localStorage.setItem('lol_sv_'+SV.sid,JSON.stringify(SV.draft));}catch(e){}}
-function svElig(sv,lane){return ((sv.lanes||{})[lane]||[]).map(id=>players.find(p=>p.id===id)).filter(p=>p&&p.name!==myName);}
+function svElig(sv,lane,all){return ((sv.lanes||{})[lane]||[]).map(id=>players.find(p=>p.id===id)).filter(p=>p&&(all||p.name!==myName));}
 function svCounts(lane){const c={};Object.values(SV.draft[lane]||{}).forEach(t=>{if(t>0)c[t]=(c[t]||0)+1;});return c;}
 function svMine(sv){return !!(myName&&(sv.voted||[]).includes(myName));}
 function svNav(){
@@ -4940,7 +4940,7 @@ function svNav(){
 function svMean(sv){
   const out={};
   SV_LANES.forEach(l=>{
-    const rows=svElig(sv,l).map(p=>{
+    const rows=svElig(sv,l,true).map(p=>{
       const vals=(sv.ballots||[]).map(b=>b[l]&&b[l][p.id]).filter(t=>t>0);
       const dist={};vals.forEach(t=>dist[t]=(dist[t]||0)+1);
       const at={};SV_ATTR.forEach(([k])=>{const v=(sv.ballots||[]).map(b=>b.a&&b.a[l]&&b.a[l][p.id]&&b.a[l][p.id][k]).filter(x=>x>0);at[k]=v.length?{m:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null;});
@@ -4975,7 +4975,7 @@ function svIndHtml(sv){
   const q=SVX.ind;if(q.i>=bs.length)q.i=0;
   const b=bs[q.i]||{};
   const lanes=SV_LANES.filter(l=>b[l]);if(!lanes.includes(q.lane))q.lane=lanes[0]||q.lane;
-  const rows=b[q.lane]?svElig(sv,q.lane).map(p=>({p,t:b[q.lane][p.id],a:(((b.a||{})[q.lane])||{})[p.id]})).filter(x=>x.t!=null).sort((x,y)=>((x.t||99)-(y.t||99))):[];
+  const rows=b[q.lane]?svElig(sv,q.lane,true).map(p=>({p,t:b[q.lane][p.id],a:(((b.a||{})[q.lane])||{})[p.id]})).filter(x=>x.t!=null).sort((x,y)=>((x.t||99)-(y.t||99))):[];
   return `<h4>개별 응답 보기 (이름 없음)</h4><div class="sv-desc">누가 낸 응답인지는 저장돼 있지 않아요. 새 응답이 들어오면 번호가 바뀔 수 있어요.</div><div class="kp-ctl"><select id="svIi">${bs.map((_,i)=>`<option value="${i}" ${i===q.i?'selected':''}>응답 ${i+1}</option>`).join('')}</select><select id="svIl">${SV_LANES.map(l=>`<option value="${l}" ${l===q.lane?'selected':''} ${b[l]?'':'disabled'}>${SV_LABEL[l]}${b[l]?'':' (미응답)'}</option>`).join('')}</select></div>`+(rows.length?`<div style="overflow-x:auto"><table><tr><th>선수</th><th>티어</th>${SV_ATTR.map(a=>'<th>'+a[1]+'</th>').join('')}</tr>`+rows.map(x=>`<tr><td>${escapeHtml(x.p.name)}</td><td>${x.t===0?'모름':x.t}</td>${SV_ATTR.map(([k])=>'<td>'+(x.a&&x.a[k]?x.a[k]:'-')+'</td>').join('')}</tr>`).join('')+`</table></div>`:'<div class="sv-desc">이 응답은 이 라인을 건너뛰었어요.</div>');
 }
 function svCompareHtml(sv,m){
