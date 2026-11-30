@@ -4909,7 +4909,8 @@ function ixBind(el){
   const cb=el.querySelector('#ixLast');if(cb)cb.onchange=()=>{IXS.showLast=cb.checked;el.querySelector('.ix-sec').classList.toggle('nolast',!cb.checked);};
 }
 /* ===== 티어 설문 (익명, 라인별) ===== */
-const SV={sid:null,draft:{},lane:'TOP'};
+const SV={sid:null,draft:{},lane:'TOP',editing:false};
+function svTok(id){try{return localStorage.getItem('lol_svk_'+id)||'';}catch(e){return '';}}
 const SV_LANES=['TOP','JUG','MID','ADC','SUP'];
 const SV_LABEL={TOP:'탑',JUG:'정글',MID:'미드',ADC:'원딜',SUP:'서폿'};
 const SV_TIERS=[1,2,3,4,5,6,7,8];
@@ -4977,7 +4978,7 @@ function renderSurvey(){
   let body='';
   const adminBar=isDev?`<div class="sv-actions"><button type="button" class="ghost" id="svToggle">${sv.open?'설문 마감':'설문 다시 열기'}</button><button type="button" class="ghost" id="svReset" style="color:#e0705e">설문 삭제(처음부터)</button></div>`:'';
   if(!sv.open){body=`<div class="sv-desc">설문이 마감됐어요. 참여해 주셔서 고마워요! (총 ${voted}명 참여)</div>`;}
-  else if(mine){body=`<div class="sv-desc">✅ 응답이 제출됐어요. 고마워요! 지금까지 ${voted}명이 참여했어요. (응답은 이름과 분리돼 저장돼서, 누가 뭘 골랐는지는 알 수 없어요.)</div>`;}
+  else if(mine&&!SV.editing){body=`<div class="sv-desc">✅ 응답이 제출됐어요. 고마워요! 지금까지 ${voted}명이 참여했어요. (응답은 이름과 분리돼 저장돼서, 누가 뭘 골랐는지는 알 수 없어요.)</div>`+(svTok(sv.id)?`<div class="sv-actions"><button type="button" class="ghost" id="svEdit">응답 수정하기</button></div><div class="sv-desc">설문이 마감되기 전까지 수정할 수 있어요. 수정하려면 제출했던 이 기기·브라우저에서 열어야 해요.</div>`:`<div class="sv-desc">응답 수정은 제출했던 기기·브라우저에서만 할 수 있어요.</div>`);}
   else if(!myName){body='<div class="sv-desc">먼저 이름을 설정해 주세요. (한 사람당 한 번만 참여할 수 있어요.)</div>';}
   else{
     const lane=SV.lane,els=svElig(sv,lane),d=(SV.draft[lane]=SV.draft[lane]||{}),cnt=svCounts(lane);
@@ -4995,7 +4996,7 @@ function renderSurvey(){
   el.querySelectorAll('.sv-a').forEach(b=>b.onclick=()=>{const a=svAttr(SV.lane,b.dataset.apid),k=b.dataset.ak,v=+b.dataset.av;if(k==='*'){SV_ATTR.forEach(([kk])=>a[kk]=v);}else if(a[k]===v)delete a[k];else a[k]=v;svSave();const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
   const cl=el.querySelector('#svCl');if(cl){cl.onchange=()=>{SVX.cmp.lane=cl.value;SVX.cmp.a=SVX.cmp.b='';renderSurvey();};el.querySelector('#svCa').onchange=e=>{SVX.cmp.a=e.target.value;renderSurvey();};el.querySelector('#svCb').onchange=e=>{SVX.cmp.b=e.target.value;renderSurvey();};}
   const clr=el.querySelector('#svClear');if(clr)clr.onclick=()=>{SV.draft[SV.lane]={};if(SV.draft._a)SV.draft._a[SV.lane]={};svSave();renderSurvey();};
-  const sub=el.querySelector('#svSubmit');if(sub)sub.onclick=svSubmit;
+  const sub=el.querySelector('#svSubmit');if(sub)sub.onclick=svSubmit;const ed=el.querySelector('#svEdit');if(ed)ed.onclick=()=>{SV.editing=true;renderSurvey();};
   const tg=el.querySelector('#svToggle');if(tg)tg.onclick=()=>svAdmin('toggle');
   const rs=el.querySelector('#svReset');if(rs)rs.onclick=()=>svAdmin('reset');
 }
@@ -5027,14 +5028,26 @@ function svSubmit(){
     if(Object.keys(ao).length){ballot.a=ballot.a||{};ballot.a[l]=ao;}
   }
   if(!done){alert('최소 한 라인은 끝까지 매겨 주세요.');return;}
-  if(!confirm(`${done}개 라인 응답을 제출할까요? 제출하면 수정할 수 없어요.`))return;
+  const editing=SV.editing&&(sv.voted||[]).includes(myName);
+  if(!confirm(editing?`${done}개 라인 응답으로 기존 응답을 교체할까요?`:`${done}개 라인 응답을 제출할까요? 마감 전까지는 다시 수정할 수 있어요.`))return;
+  const tok=editing?svTok(sv.id):(Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+  if(editing&&!tok){alert('이 기기에서 제출한 응답만 수정할 수 있어요.');return;}
+  ballot.k=tok;
   runTransaction(db,async(tx)=>{
     const sn=await tx.get(sessionRef);const s=(sn.data()||{}).tierSurvey;
     if(!s||!s.open||s.id!==sv.id)throw new Error('설문이 닫혔거나 바뀌었어요.');
-    if((s.voted||[]).includes(myName))throw new Error('이미 참여했어요.');
-    const b=[...(s.ballots||[])];b.splice(Math.floor(Math.random()*(b.length+1)),0,ballot); // 응답 순서를 섞어서 이름과 연결되지 않게
-    tx.update(sessionRef,{tierSurvey:{...s,voted:[...(s.voted||[]),myName],ballots:b}});
-  }).then(()=>{try{localStorage.removeItem('lol_sv_'+sv.id);}catch(e){}alert('제출했어요. 고마워요!');}).catch(e=>alert(e&&e.message?e.message:'제출에 실패했어요.'));
+    const b=[...(s.ballots||[])];
+    if(editing){
+      const ix=b.findIndex(x=>x&&x.k===tok);
+      if(!(s.voted||[]).includes(myName)||ix<0)throw new Error('수정할 기존 응답을 찾지 못했어요. (제출했던 기기에서만 수정할 수 있어요)');
+      b[ix]=ballot;
+      tx.update(sessionRef,{tierSurvey:{...s,ballots:b}});
+    }else{
+      if((s.voted||[]).includes(myName))throw new Error('이미 참여했어요. (한 이름당 한 번만 가능해요)');
+      b.splice(Math.floor(Math.random()*(b.length+1)),0,ballot); // 응답 순서를 섞어서 이름과 연결되지 않게
+      tx.update(sessionRef,{tierSurvey:{...s,voted:[...(s.voted||[]),myName],ballots:b}});
+    }
+  }).then(()=>{try{localStorage.setItem('lol_svk_'+sv.id,tok);}catch(e){}SV.editing=false;renderSurvey();alert(editing?'수정했어요.':'제출했어요. 고마워요!');}).catch(e=>alert(e&&e.message?e.message:'제출에 실패했어요.'));
 }
 function renderProf(){
   const el=document.getElementById('profPanel');if(!el)return;
