@@ -1721,6 +1721,7 @@ onSnapshot(sessionRef, (snap)=>{
   remote.currentMatch = data.currentMatch || null;
   remote.vote = data.vote || null;
   remote.tierSurvey = data.tierSurvey || null;
+  remote.tierAdj = data.tierAdj || null;
   remote.currentAuction = data.currentAuction || null;
   remote.currentDraft = data.currentDraft || null;
   remote.riotImported = data.riotImported || [];
@@ -4955,11 +4956,22 @@ function svNav(){
   if(dot)dot.classList.toggle('on',!!sv&&sv.open&&!svMine(sv));
 }
 function svBid(b){const t=JSON.stringify(b||{});let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return 'b'+(h>>>0).toString(36);}
-function svAdjOf(sv,b){return ((sv.adj||{})[svBid(b)])||'';}
+function svAdjOf(sv,b){const ta=remote.tierAdj;return (ta&&ta.sid===sv.id&&ta.m&&ta.m[svBid(b)])||'';}
 function svAttrVals(sv,l,pid,k){const o=[];(sv.ballots||[]).forEach(b=>{const x=b.a&&b.a[l]&&b.a[l][pid]&&b.a[l][pid][k];if(!(x>0))return;const j=svAdjOf(sv,b);if(j==='ex')return;o.push(j==='flip'?11-x:x);});return o;}
 function svSetAdj(bid,val){
-  if(!devUnlocked())return;
-  runTransaction(db,async(tx)=>{const sn=await tx.get(sessionRef);const t=(sn.data()||{}).tierSurvey;if(!t)return;const adj={...(t.adj||{})};if(val)adj[bid]=val;else delete adj[bid];tx.update(sessionRef,{tierSurvey:{...t,adj}});}).catch(e=>alert('저장하지 못했어요: '+(e&&e.message||e)));
+  if(!devUnlocked()){alert('개발자 잠금이 풀려 있지 않아서 저장하지 못했어요.');return;}
+  const sv=remote.tierSurvey;if(!sv){alert('설문을 찾지 못했어요.');return;}
+  const sid=sv.id;
+  // 화면은 바로 반영(서버 저장이 끝나기 전에도 선택이 되돌아가지 않게)
+  const prev=remote.tierAdj&&remote.tierAdj.sid===sid?remote.tierAdj:{sid,m:{}};
+  const m0={...(prev.m||{})};if(val)m0[bid]=val;else delete m0[bid];
+  remote.tierAdj={sid,m:m0};try{renderSurvey();}catch(e){}
+  runTransaction(db,async(tx)=>{
+    const sn=await tx.get(sessionRef);const d=sn.data()||{};
+    const cur=d.tierAdj&&d.tierAdj.sid===sid?d.tierAdj:{sid,m:{}};
+    const m={...(cur.m||{})};if(val)m[bid]=val;else delete m[bid];
+    tx.update(sessionRef,{tierAdj:{sid,m}});
+  }).catch(e=>{console.error('tierAdj',e);alert('저장하지 못했어요: '+(e&&(e.code||'')+' '+(e&&e.message||e)));});
 }
 function svMean(sv){
   const out={};
