@@ -1649,6 +1649,7 @@ function pushRemote(partial){
   // 안전장치 3: 명단을 쓸 때는 서버의 '지금' 명단과 비교해서, 선수가 통째로 사라지는 저장은 거절 (낡은 기기/빈 기기가 지워버리는 사고 방지)
   if(partial&&partial.players!==undefined&&!window.__bootstrapPush){
     const allowDel=window.__deleteIds||[],replaceOk=!!window.__allowReplace;
+    const addRid=window.__riotAdd||null;
     runTransaction(db,async(tx)=>{
       const sn=await tx.get(sessionRef);const d=sn.data()||{};const sp=d.players||[];
       if(sp.length>=3&&!replaceOk){
@@ -1657,9 +1658,24 @@ function pushRemote(partial){
         if(lost.length)throw new Error('GUARD:'+lost.length);
         const sm=(d.matchLog||[]).length;
         if(Array.isArray(partial.matchLog)&&sm>=5&&partial.matchLog.length<sm*0.5)throw new Error('GUARD:matchLog');
+        // 안전장치 4: 이 기기의 전적이 서버보다 '적으면' 낡은 기기가 옛 데이터로 덮어쓰려는 것이므로 거절 (전적·경기 기록은 줄어들 일이 없음)
+        if(!window.__histShrinkOk){
+          if(Array.isArray(partial.matchLog)&&partial.matchLog.length<sm)throw new Error('STALE:matchLog '+partial.matchLog.length+'<'+sm);
+          const spm=new Map(sp.map(x=>[x.id,(x.hist||[]).length]));
+          const behind=(partial.players||[]).filter(x=>spm.has(x.id)&&(x.hist||[]).length<spm.get(x.id));
+          if(behind.length)throw new Error('STALE:hist '+behind.length);
+        }
       }
-      tx.update(sessionRef,partial);
-    }).catch(err=>{
+      const up=addRid?{...partial,riotImported:[...(d.riotImported||[]).filter(i=>i!==addRid),addRid].slice(-200)}:partial;
+      tx.update(sessionRef,up);
+    }).then(()=>{if(addRid&&window.__riotAdd===addRid)window.__riotAdd=null;}).catch(err=>{
+      if(addRid&&window.__riotAdd===addRid)window.__riotAdd=null;
+      if(err&&String(err.message).startsWith('STALE')){
+        console.warn('낡은 데이터 저장 차단',err.message);
+        if(window.__showErr)window.__showErr('이 기기의 전적이 서버보다 오래돼서 저장을 막았어요(전적이 옛 상태로 되돌려지는 걸 방지). 새로고침한 뒤 다시 시도해주세요.');
+        else alert('이 기기의 전적이 서버보다 오래돼서 저장을 막았어요. 새로고침한 뒤 다시 시도해주세요.');
+        return;
+      }
       if(err&&String(err.message).startsWith('GUARD')){
         if(window.__showErr)window.__showErr('서버 명단을 지우거나 크게 줄이는 저장이 들어와서 막았어요. 이 기기의 데이터가 낡았을 수 있으니 새로고침해주세요.');
         return;
@@ -3443,6 +3459,7 @@ function undoLastMatch(){
   if(undoStack.length===0){alert("되돌릴 경기가 없어요.");return;}
   if(!confirm("마지막 경기 기록을 취소할까요? (승패·투표·티어변동 되돌림)"))return;
   const snap=JSON.parse(undoStack.pop());
+  window.__histShrinkOk=true;setTimeout(()=>{window.__histShrinkOk=false;},5000);
   state.players=players=snap.players;state.matchLog=snap.matchLog;
   players.forEach(ensure);
   save();renderRoster();
@@ -3537,7 +3554,7 @@ document.getElementById("statsBtn").onclick=()=>{
   document.getElementById("statsModal").classList.add("on");
 };
 document.getElementById("statsCloseBtn").onclick=()=>document.getElementById("statsModal").classList.remove("on");
-document.getElementById("statsResetBtn").onclick=()=>{if(confirm("모든 경기 기록을 초기화할까요? (선수/티어는 유지)")){players.forEach(p=>{p.hist=[];});save();document.getElementById("statsModal").classList.remove("on");renderRoster();}};
+document.getElementById("statsResetBtn").onclick=()=>{if(confirm("모든 경기 기록을 초기화할까요? (선수/티어는 유지)")){window.__histShrinkOk=true;setTimeout(()=>{window.__histShrinkOk=false;},5000);players.forEach(p=>{p.hist=[];});save();document.getElementById("statsModal").classList.remove("on");renderRoster();}};
 
 /* ---------- apps script generator ---------- */
 document.getElementById("formBtn").onclick=()=>{
@@ -5750,7 +5767,7 @@ async function riotImportResult(btn){
     const okR=await claimRecord('match',remote.currentMatch&&remote.currentMatch.matchId);if(okR===null)return;if(!okR){claimDeniedMsg();return;}
     pendingChamps=champs;pendingStats=stats;pendingBans=bl.length?bl:null;window.__pendingRid=best.matchId;
     try{
-      pushRemote({riotImported:[...(remote.riotImported||[]),best.matchId].slice(-200)});
+      window.__riotAdd=best.matchId; // 전적 저장과 같은 트랜잭션에서 '가져옴' 표시 (저장이 막히면 표시도 안 남아 다시 가져올 수 있음)
       recordMatch(winners,losers,true);
     }finally{pendingChamps=null;pendingStats=null;pendingBans=null;window.__pendingRid=null;}
   }catch(e){
