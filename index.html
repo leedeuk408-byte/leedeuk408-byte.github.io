@@ -4954,13 +4954,20 @@ function svNav(){
   nav.style.display=show?'':'none';
   if(dot)dot.classList.toggle('on',!!sv&&sv.open&&!svMine(sv));
 }
+function svBid(b){const t=JSON.stringify(b||{});let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return 'b'+(h>>>0).toString(36);}
+function svAdjOf(sv,b){return ((sv.adj||{})[svBid(b)])||'';}
+function svAttrVals(sv,l,pid,k){const o=[];(sv.ballots||[]).forEach(b=>{const x=b.a&&b.a[l]&&b.a[l][pid]&&b.a[l][pid][k];if(!(x>0))return;const j=svAdjOf(sv,b);if(j==='ex')return;o.push(j==='flip'?11-x:x);});return o;}
+function svSetAdj(bid,val){
+  if(!devUnlocked())return;
+  runTransaction(db,async(tx)=>{const sn=await tx.get(sessionRef);const t=(sn.data()||{}).tierSurvey;if(!t)return;const adj={...(t.adj||{})};if(val)adj[bid]=val;else delete adj[bid];tx.update(sessionRef,{tierSurvey:{...t,adj}});}).catch(e=>alert('저장하지 못했어요: '+(e&&e.message||e)));
+}
 function svMean(sv){
   const out={};
   SV_LANES.forEach(l=>{
     const rows=svElig(sv,l,true).map(p=>{
       const vals=(sv.ballots||[]).map(b=>b[l]&&b[l][p.id]).filter(t=>t>0);
       const dist={};vals.forEach(t=>dist[t]=(dist[t]||0)+1);
-      const at={};SV_ATTR.forEach(([k])=>{const v=(sv.ballots||[]).map(b=>b.a&&b.a[l]&&b.a[l][p.id]&&b.a[l][p.id][k]).filter(x=>x>0);at[k]=v.length?{m:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null;});
+      const at={};SV_ATTR.forEach(([k])=>{const v=svAttrVals(sv,l,p.id,k);at[k]=v.length?{m:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null;});
       return {p,n:vals.length,mean:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,dist,at};
     });
     rows.sort((a,b)=>(a.mean==null)-(b.mean==null)||a.mean-b.mean);
@@ -5001,7 +5008,7 @@ function svIndHtml(sv){
   const b=bs[q.i]||{};
   const lanes=SV_LANES.filter(l=>b[l]);if(!lanes.includes(q.lane))q.lane=lanes[0]||q.lane;
   const rows=b[q.lane]?svElig(sv,q.lane,true).map(p=>({p,t:b[q.lane][p.id],a:(((b.a||{})[q.lane])||{})[p.id]})).filter(x=>x.t!=null).sort((x,y)=>((x.t||99)-(y.t||99))):[];
-  return `<h4>개별 응답 보기 (이름 없음)</h4><div class="sv-desc">누가 낸 응답인지는 저장돼 있지 않아요. 새 응답이 들어오면 번호가 바뀔 수 있어요.</div><div class="kp-ctl"><select id="svIi">${bs.map((_,i)=>`<option value="${i}" ${i===q.i?'selected':''}>응답 ${i+1}</option>`).join('')}</select><select id="svIl">${SV_LANES.map(l=>`<option value="${l}" ${l===q.lane?'selected':''} ${b[l]?'':'disabled'}>${SV_LABEL[l]}${b[l]?'':' (미응답)'}</option>`).join('')}</select></div>`+(rows.length?`<div style="overflow-x:auto"><table><tr><th>선수</th><th>티어</th>${SV_ATTR.map(a=>'<th>'+a[1]+'</th>').join('')}</tr>`+rows.map(x=>`<tr><td>${escapeHtml(x.p.name)}</td><td>${x.t===0?'모름':x.t}</td>${SV_ATTR.map(([k])=>'<td>'+(x.a&&x.a[k]?x.a[k]:'-')+'</td>').join('')}</tr>`).join('')+`</table></div>`:'<div class="sv-desc">이 응답은 이 라인을 건너뛰었어요.</div>');
+  return `<h4>개별 응답 보기 (이름 없음)</h4><div class="sv-desc">누가 낸 응답인지는 저장돼 있지 않아요. 새 응답이 들어오면 번호가 바뀔 수 있어요.</div><div class="kp-ctl"><select id="svIi">${bs.map((_,i)=>`<option value="${i}" ${i===q.i?'selected':''}>응답 ${i+1}</option>`).join('')}</select><select id="svIl">${SV_LANES.map(l=>`<option value="${l}" ${l===q.lane?'selected':''} ${b[l]?'':'disabled'}>${SV_LABEL[l]}${b[l]?'':' (미응답)'}</option>`).join('')}</select></div><div class="kp-ctl" style="margin-top:6px"><span class="sv-desc" style="margin:0">이 응답의 상세 점수를 집계에서:</span><select id="svAdj" data-bid="${svBid(b)}">${[['','그대로 반영'],['ex','제외'],['flip','뒤집어서 반영 (11 − 점수)']].map(([v,t])=>`<option value="${v}" ${svAdjOf(sv,b)===v?'selected':''}>${t}</option>`).join('')}</select></div><div class="sv-desc">${svAdjOf(sv,b)==='ex'?'⚠ 이 응답의 상세는 집계에서 빠져 있어요. 티어는 그대로 반영돼요.':svAdjOf(sv,b)==='flip'?'⚠ 이 응답의 상세는 뒤집어서 집계에 반영 중이에요. 아래 표는 원본 점수예요.':'아래 표는 원본 점수예요.'}</div>`+(rows.length?`<div style="overflow-x:auto"><table><tr><th>선수</th><th>티어</th>${SV_ATTR.map(a=>'<th>'+a[1]+'</th>').join('')}</tr>`+rows.map(x=>`<tr><td>${escapeHtml(x.p.name)}</td><td>${x.t===0?'모름':x.t}</td>${SV_ATTR.map(([k])=>'<td>'+(x.a&&x.a[k]?x.a[k]:'-')+'</td>').join('')}</tr>`).join('')+`</table></div>`:'<div class="sv-desc">이 응답은 이 라인을 건너뛰었어요.</div>');
 }
 function svCompareHtml(sv,m){
   const c=SVX.cmp;const rows=m[c.lane]||[];
@@ -5042,6 +5049,7 @@ function renderSurvey(){
   el.querySelectorAll('[data-xpid]').forEach(b=>b.onclick=()=>{const k=SV.lane+b.dataset.xpid;SVX.open[k]=!SVX.open[k];const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
   el.querySelectorAll('.sv-a').forEach(b=>b.onclick=()=>{const a=svAttr(SV.lane,b.dataset.apid),k=b.dataset.ak,v=+b.dataset.av;if(k==='*'){SV_ATTR.forEach(([kk])=>a[kk]=v);}else if(a[k]===v)delete a[k];else a[k]=v;svSave();const y=window.scrollY;renderSurvey();window.scrollTo(0,y);});
   el.querySelectorAll('[data-svtab]').forEach(b=>b.onclick=()=>{SVX.tab=b.dataset.svtab;renderSurvey();});el.querySelectorAll('[data-sval]').forEach(b=>b.onclick=()=>{SVX.al=b.dataset.sval;renderSurvey();});
+  const aj=el.querySelector('#svAdj');if(aj)aj.onchange=()=>svSetAdj(aj.dataset.bid,aj.value);
   const ii=el.querySelector('#svIi');if(ii){ii.onchange=()=>{SVX.ind.i=+ii.value;renderSurvey();};el.querySelector('#svIl').onchange=e=>{SVX.ind.lane=e.target.value;renderSurvey();};}
   const cl=el.querySelector('#svCl');if(cl){cl.onchange=()=>{SVX.cmp.lane=cl.value;SVX.cmp.a=SVX.cmp.b='';renderSurvey();};el.querySelector('#svCa').onchange=e=>{SVX.cmp.a=e.target.value;renderSurvey();};el.querySelector('#svCb').onchange=e=>{SVX.cmp.b=e.target.value;renderSurvey();};}
   const clr=el.querySelector('#svClear');if(clr)clr.onclick=()=>{SV.draft[SV.lane]={};if(SV.draft._a)SV.draft._a[SV.lane]={};svSave();renderSurvey();};
