@@ -4955,7 +4955,8 @@ function svNav(){
   nav.style.display=show?'':'none';
   if(dot)dot.classList.toggle('on',!!sv&&sv.open&&!svMine(sv));
 }
-function svBid(b){const t=JSON.stringify(b||{});let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return 'b'+(h>>>0).toString(36);}
+function svStable(v){if(Array.isArray(v))return '['+v.map(svStable).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+svStable(v[k])).join(',')+'}';return JSON.stringify(v);}
+function svBid(b){const t=svStable(b||{});let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return 'b'+(h>>>0).toString(36);}
 function svAdjOf(sv,b){const ta=remote.tierAdj;return (ta&&ta.sid===sv.id&&ta.m&&ta.m[svBid(b)])||'';}
 function svAttrVals(sv,l,pid,k){const o=[];(sv.ballots||[]).forEach(b=>{const x=b.a&&b.a[l]&&b.a[l][pid]&&b.a[l][pid][k];if(!(x>0))return;const j=svAdjOf(sv,b);if(j==='ex')return;o.push(j==='flip'?11-x:x);});return o;}
 function svSetAdj(bid,val){
@@ -4966,12 +4967,7 @@ function svSetAdj(bid,val){
   const prev=remote.tierAdj&&remote.tierAdj.sid===sid?remote.tierAdj:{sid,m:{}};
   const m0={...(prev.m||{})};if(val)m0[bid]=val;else delete m0[bid];
   remote.tierAdj={sid,m:m0};try{renderSurvey();}catch(e){}
-  runTransaction(db,async(tx)=>{
-    const sn=await tx.get(sessionRef);const d=sn.data()||{};
-    const cur=d.tierAdj&&d.tierAdj.sid===sid?d.tierAdj:{sid,m:{}};
-    const m={...(cur.m||{})};if(val)m[bid]=val;else delete m[bid];
-    tx.update(sessionRef,{tierAdj:{sid,m}});
-  }).catch(e=>{console.error('tierAdj',e);alert('저장하지 못했어요: '+(e&&(e.code||'')+' '+(e&&e.message||e)));});
+  updateDoc(sessionRef,{tierAdj:{sid,m:m0}}).catch(e=>{console.error('tierAdj',e);alert('저장하지 못했어요: '+(e&&(e.code||'')+' '+(e&&e.message||e)));});
 }
 function svMean(sv){
   const out={};
