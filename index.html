@@ -2323,7 +2323,7 @@ function renderRoster(){
           tag.innerHTML='';
         }else{
           const king=(tier>=2&&isLaneTierKing(pl,p.key))?' 👑':'';
-          tag.innerHTML=p.label+" <b>"+tier+"티어</b>"+king;
+          tag.innerHTML=p.label+" <b>"+tier+"티어</b>"+king+' <span style="font-size:.72em;opacity:.75;font-weight:600">'+lpOf(pl,p.key)+'점</span>';
         }
         const laneOffHere=!!(pl.laneOff&&pl.laneOff[p.key]);
         if(laneOffHere){tag.classList.add("off");tag.title="비활성 라인 (팀 짤 때 배정 안 됨)";}
@@ -2379,6 +2379,7 @@ function openProfile(id){
   /* per-lane record (all history) */
   const laneStats={};
   pl.hist.forEach(h=>{if(!h.pos)return;if(!laneStats[h.pos])laneStats[h.pos]={w:0,l:0,best:0,worst:0};if(h.result==='W')laneStats[h.pos].w++;else laneStats[h.pos].l++;if(h.award==='BEST')laneStats[h.pos].best++;if(h.award==='WORST')laneStats[h.pos].worst++;});
+  POSITIONS.forEach(p=>{if(pl.tiers[p.key]!=null&&!laneStats[p.key])laneStats[p.key]={w:0,l:0,best:0,worst:0};});
   const laneRows=POSITIONS.filter(p=>laneStats[p.key]).map(p=>{
     const s=laneStats[p.key];const g=s.w+s.l;const lwr=g?Math.round(s.w/g*100):0;
     const tier=pl.tiers[p.key];
@@ -2993,13 +2994,13 @@ function renderSharedMatchArea(){
   byTeam[0].sort((a,b)=>posIndex[a.slot.pos]-posIndex[b.slot.pos]);byTeam[1].sort((a,b)=>posIndex[a.slot.pos]-posIndex[b.slot.pos]);
   const readyList=cm.readyBy||[];
   function teamHtml(list,cls,title,sum){let rows="";list.forEach(m=>{const label=POSITIONS.find(p=>p.key===m.slot.pos).label;const tier=m.player.tiers[m.slot.pos];const lk=locks[m.player.id]===m.slot.pos?" 고정":"";const sk0=laneStreak(m.player,m.slot.pos);const pf=sk0.count>=2?`<span class="vs-stk ${sk0.type==='W'?'w':'l'}">${sk0.count}${sk0.type==='W'?'연승':'연패'}</span>`:"";const king=isKing(m.player,m.slot.pos);
-    const tierCell=`<span class="slot-tier tierlabel-${tier}">${tier}티어</span>`;
+    const tierCell=`<span class="slot-tier tierlabel-${tier}">${tier}티어</span><small style="display:block;font-size:.66rem;opacity:.7;text-align:center">${lpOf(m.player,m.slot.pos)}점</small>`;
     const readyTag=cm.locked?'':(readyList.includes(m.player.name)?' <span style="color:var(--win);font-size:0.7rem;font-weight:700">✅준비</span>':' <span style="color:var(--ink-dim);font-size:0.7rem">⏳준비중</span>');
     rows+=`<div class="slot"><span class="slot-pos">${label}</span><span class="slot-name">${escapeHtml(m.player.name)}${lk}${pf}${readyTag}</span>${tierCell}</div>`;});
     return `<div class="team ${cls}"><div class="team-head"><span class="team-title">${title}</span><span class="team-sum">전력 ${sum}</span></div>${rows}</div>`;}
 
   function vsCell(m,side){const label=POSITIONS.find(p=>p.key===m.slot.pos).label;const tier=m.player.tiers[m.slot.pos];const lk=locks[m.player.id]===m.slot.pos?" 고정":"";const sk0=laneStreak(m.player,m.slot.pos);const pf=sk0.count>=2?`<span class="vs-stk ${sk0.type==='W'?'w':'l'}">${sk0.count}${sk0.type==='W'?'연승':'연패'}</span>`:"";const king=isKing(m.player,m.slot.pos);
-    const tierCell=`<span class="slot-tier tierlabel-${tier}">${tier}티어</span>`;
+    const tierCell=`<span class="slot-tier tierlabel-${tier}">${tier}티어</span><small style="display:block;font-size:.66rem;opacity:.7;text-align:center">${lpOf(m.player,m.slot.pos)}점</small>`;
     const dot=cm.locked?'':(readyList.includes(m.player.name)?'<span class="rdy on" title="준비완료">✅</span>':'<span class="rdy" title="준비중">⏳</span>');
     return `<div class="vs-cell ${side}${skinBgCls(players.find(q=>q.id===m.player.id))}${skinFrCls(players.find(q=>q.id===m.player.id))}">${dot}${champBadge(m.player.id,cm)}<span class="vs-name"><span class="nm-pill"><span class="${skinNameCls(players.find(q=>q.id===m.player.id)).trim()}">${escapeHtml(m.player.name)}</span></span>${skinTitleHtml(players.find(q=>q.id===m.player.id))}${king?kingTitleHtml(label):''}${lk}${pf}</span>${tierCell}</div>`;}
   function vsHtml(A,B,sumA,sumB){
