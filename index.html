@@ -1986,6 +1986,25 @@ function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}}
 // history: array of {result:'W'|'L', award:'BEST'|'WORST'|null}, newest last
 // 과거 버그로 0티어·7티어처럼 범위를 벗어난 값이 저장된 적이 있어서, 불러올 때마다 항상 1~8로 눌러 담음
+// ---- 승급/강등 점수제: 라인별 점수(pl.lp). 승 +20 / 패 -20 / BEST +30 / WORST -30. 100점 이상이면 승급 투표, 0점 미만이면 강등 투표.
+const LP_WIN=20,LP_LOSS=-20,LP_BEST=30,LP_WORST=-30,LP_UP=100,LP_REJECT_UP=50;
+function lpOf(pl,lane){return (pl&&pl.lp&&pl.lp[lane])||0;}
+function lpSet(pl,lane,v){pl.lp={...(pl.lp||{}),[lane]:v};}
+function lpAdd(pl,lane,d){if(!lane||!pl||!pl.tiers||pl.tiers[lane]==null)return;lpSet(pl,lane,lpOf(pl,lane)+d);}
+// 투표 없이 바로 적용하는 로컬(수동) 모드용
+function lpResolveAuto(pl,lane){
+  if(!lane||!pl.tiers||pl.tiers[lane]==null)return null;
+  const lp=lpOf(pl,lane),lb=(POSITIONS.find(p=>p.key===lane)||{}).label||lane;
+  if(lp>=LP_UP){
+    if(pl.tiers[lane]>TIER_MIN){pl.tiers[lane]=clampTier(pl.tiers[lane]-1);lpSet(pl,lane,lp-LP_UP);return '▲ '+pl.name+' — '+lb+' '+LP_UP+'점 달성으로 승급! → '+pl.tiers[lane]+'티어';}
+    lpSet(pl,lane,LP_UP);return null;
+  }
+  if(lp<0){
+    if(pl.tiers[lane]<TIER_MAX){pl.tiers[lane]=clampTier(pl.tiers[lane]+1);lpSet(pl,lane,0);return '⬇️ '+pl.name+' — '+lb+' 0점 아래로 떨어져 강등 → '+pl.tiers[lane]+'티어';}
+    lpSet(pl,lane,0);return null;
+  }
+  return null;
+}
 function clampTier(t){return Math.max(TIER_MIN,Math.min(TIER_MAX,t));}
 function ensure(pl){
   if(!pl.hist)pl.hist=[];
@@ -2344,14 +2363,11 @@ function openProfile(id){
     const tier=pl.tiers[p.key];
     const stk=laneStreak(pl,p.key);
     let streakTxt='';
-    if(stk.type==='W'&&stk.count>=1){
-      const left=3-stk.count;
-      const upInfo=(tier!=null&&tier>1)?(left>0?' (승급까지 '+left+'승)':' (승급!)'):(tier===1?' (최고)':'');
-      streakTxt=' · <span style="color:var(--win)">'+stk.count+'연승 중'+upInfo+'</span>';
-    }else if(stk.type==='L'&&stk.count>=1){
-      const left=3-stk.count;
-      const downInfo=(tier!=null&&tier<TIER_MAX)?(left>0?' (강등까지 '+left+'패)':' (강등)'):(tier===TIER_MAX?' (최하)':'');
-      streakTxt=' · <span style="color:var(--loss)">'+stk.count+'연패 중'+downInfo+'</span>';
+    if(tier!=null){
+      const lp=lpOf(pl,p.key);
+      if(lp<0)streakTxt=' · <span style="color:var(--loss)">'+lp+'점 (강등 대기)</span>';
+      else if(tier===TIER_MIN)streakTxt=' · <span style="color:var(--win)">'+lp+'점 (최고 티어)</span>';
+      else streakTxt=' · <span style="color:'+(lp>=60?'var(--win)':'inherit')+'">'+lp+'/'+LP_UP+'점 (승급까지 '+Math.max(0,LP_UP-lp)+')</span>';
     }
     return `<div class="prof-line" style="display:flex;justify-content:space-between;flex-wrap:wrap"><b>${p.label} ${tier!=null?tier+'티어':''}</b><span class="mini">${s.w}승 ${s.l}패 (${lwr}%) · B${s.best} W${s.worst}${streakTxt}</span></div>`;
   }).join("");
@@ -3242,35 +3258,21 @@ function buildPromotionQueue(participantIds){
     if(!last.pos)return;
     const laneKey=last.pos;
     if(pl.tiers[laneKey]==null)return;
-    let streak=0,st=null;
-    for(let i=pl.hist.length-1;i>=0;i--){const h=pl.hist[i];if(h.pos!==laneKey)continue;if(st==null)st=h.result;if(h.result!==st)break;if(h.streakReset)break;streak++;}
-    const boosted=(last.award==='BEST'&&st==='W')||(last.award==='WORST'&&st==='L');
-    const effective=streak+(boosted?1:0);
-    if(effective>=3&&st==='W'&&pl.tiers[laneKey]>TIER_MIN) queue.push({playerId:id,laneKey,dir:'up'});
-    else if(effective>=3&&st==='L'&&pl.tiers[laneKey]<TIER_MAX) queue.push({playerId:id,laneKey,dir:'down'});
+    const lp=lpOf(pl,laneKey);
+    if(lp>=LP_UP){ if(pl.tiers[laneKey]>TIER_MIN)queue.push({playerId:id,laneKey,dir:'up'}); else lpSet(pl,laneKey,LP_UP); }
+    else if(lp<0){ if(pl.tiers[laneKey]<TIER_MAX)queue.push({playerId:id,laneKey,dir:'down'}); else lpSet(pl,laneKey,0); }
   });
   return queue;
 }
 function finalizeVoteResult(bestId,worstId,winners,losers){
-  if(bestId){const pl=players.find(p=>p.id===bestId);if(pl&&pl.hist.length){pl.hist[pl.hist.length-1].award='BEST';}}
-  if(worstId){const pl=players.find(p=>p.id===worstId);if(pl&&pl.hist.length){pl.hist[pl.hist.length-1].award='WORST';registerWorstForPenalty(pl);}}
+  if(bestId){const pl=players.find(p=>p.id===bestId);if(pl&&pl.hist.length){const lh=pl.hist[pl.hist.length-1];lh.award='BEST';lh.lpb=LP_BEST;lpAdd(pl,lh.pos,LP_BEST);}}
+  if(worstId){const pl=players.find(p=>p.id===worstId);if(pl&&pl.hist.length){const lh=pl.hist[pl.hist.length-1];lh.award='WORST';lh.lpb=LP_WORST;lpAdd(pl,lh.pos,LP_WORST);registerWorstForPenalty(pl);}}
   if(state.matchLog&&state.matchLog.length){const last=state.matchLog[state.matchLog.length-1];last.best=bestId;last.worst=worstId;}
   // 승급/강등 조건을 채운 사람이 있으면 당사자를 제외한 나머지(보통 9명) 투표로 순서대로 결정
   const participantIds=[...(winners||[]),...(losers||[])];
   let queue=buildPromotionQueue(participantIds);
   // "한 번 투표로 부결됐는데 또 조건을 채운" 사람은 투표 없이 바로 자동 승급/강등 (pl.autoPromo['라인_방향'] 표시로 판단)
   const autoLog=[];
-  queue=queue.filter(c=>{
-    const pl=players.find(x=>x.id===c.playerId);if(!pl)return true;
-    const flagKey=c.laneKey+'_'+c.dir;
-    if(!(pl.autoPromo&&pl.autoPromo[flagKey]))return true; // 투표 대상으로 남김
-    const laneLabel=POSITIONS.find(pp=>pp.key===c.laneKey).label;
-    pl.tiers[c.laneKey]=clampTier(pl.tiers[c.laneKey]+(c.dir==='up'?-1:1));
-    pl.autoPromo={...pl.autoPromo};delete pl.autoPromo[flagKey];
-    for(let i=pl.hist.length-1;i>=0;i--){ if(pl.hist[i].pos===c.laneKey){ pl.hist[i].streakReset=true; break; } }
-    autoLog.push((c.dir==='up'?'▲ ':'⬇️ ')+pl.name+' — '+laneLabel+' 조건 재달성(이전 투표 부결)으로 자동 '+(c.dir==='up'?'승급! → ':'강등 → ')+pl.tiers[c.laneKey]+'티어');
-    return false;
-  });
   // 선수 데이터 저장과 투표 단계 전환을 한 번에 같이 보냄 (따로 보내면 그 사이 잠깐 "선수는 바뀌었는데 투표는 아직 안 끝난 것처럼" 보이는
   // 상태가 생겨서, onSnapshot이 그 순간을 다시 읽고 이 함수가 한 번 더 불려 WORST 페널티 카운트 등이 중복 적용될 수 있었음)
   if(queue.length){
@@ -3314,14 +3316,14 @@ function maybeResolvePromoVote(v){
     const laneLabel=POSITIONS.find(p=>p.key===cur.laneKey).label;
     let logLine='';
     if(idx>=0){
-      const pl={...freshPlayers[idx], tiers:{...freshPlayers[idx].tiers}};
+      const pl={...freshPlayers[idx], tiers:{...freshPlayers[idx].tiers}, lp:{...(freshPlayers[idx].lp||{})}};
+      const curLp=pl.lp[cur.laneKey]||0;
       if(approved){
-        if(cur.dir==='up'){ pl.tiers[cur.laneKey]=clampTier(pl.tiers[cur.laneKey]-1); logLine='▲ '+pl.name+' — '+laneLabel+' 투표 찬성('+yes+':'+no+')으로 승급! → '+pl.tiers[cur.laneKey]+'티어'; }
-        else{ pl.tiers[cur.laneKey]=clampTier(pl.tiers[cur.laneKey]+1); logLine='⬇️ '+pl.name+' — '+laneLabel+' 투표 찬성('+yes+':'+no+')으로 강등 → '+pl.tiers[cur.laneKey]+'티어'; }
-        if(pl.autoPromo){pl.autoPromo={...pl.autoPromo};delete pl.autoPromo[cur.laneKey+'_'+cur.dir];}
+        if(cur.dir==='up'){ pl.tiers[cur.laneKey]=clampTier(pl.tiers[cur.laneKey]-1); pl.lp[cur.laneKey]=Math.max(0,curLp-LP_UP); logLine='▲ '+pl.name+' — '+laneLabel+' 투표 찬성('+yes+':'+no+')으로 승급! → '+pl.tiers[cur.laneKey]+'티어 · '+pl.lp[cur.laneKey]+'점에서 시작'; }
+        else{ pl.tiers[cur.laneKey]=clampTier(pl.tiers[cur.laneKey]+1); pl.lp[cur.laneKey]=0; logLine='⬇️ '+pl.name+' — '+laneLabel+' 투표 찬성('+yes+':'+no+')으로 강등 → '+pl.tiers[cur.laneKey]+'티어 · 0점에서 시작'; }
       }else{
-        logLine='→ '+pl.name+' — '+laneLabel+' '+(cur.dir==='up'?'승급':'강등')+' 부결('+yes+':'+no+') · 티어 유지 (다음에 조건을 또 채우면 투표 없이 자동 '+(cur.dir==='up'?'승급':'강등')+')';
-        pl.autoPromo={...(pl.autoPromo||{}),[cur.laneKey+'_'+cur.dir]:true};
+        pl.lp[cur.laneKey]=cur.dir==='up'?LP_REJECT_UP:0;
+        logLine='→ '+pl.name+' — '+laneLabel+' '+(cur.dir==='up'?'승급':'강등')+' 부결('+yes+':'+no+') · 티어 유지 · '+pl.lp[cur.laneKey]+'점에서 다시 시작';
       }
       // clearLaneStreak과 동일: 결과와 상관없이 이번 스트릭은 소모 (다음에 또 같은 조건으로 묻지 않도록)
       const hist=[...(pl.hist||[])];
@@ -3359,7 +3361,7 @@ function renderPromoVote(){
   const iAmEligible=myName&&eligibleVoterNames.includes(myName);
   const remaining=(v.promoQueue||[]).length;
   box.innerHTML=`<div class="card"><h2>${cur.dir==='up'?'▲':'⬇️'} 승급·강등 투표</h2>
-    <div class="msub">${escapeHtml(pl.name)}님 — ${laneLabel} ${dirLabel} 조건 달성! 당사자를 제외한 ${voters.length}명이 익명 투표 · ${votedCount}/${voters.length}명 투표함${remaining>0?' · 다음 '+remaining+'건 더 있어요':''}</div>
+    <div class="msub">${escapeHtml(pl.name)}님 — ${laneLabel} ${cur.dir==='up'?'승급 점수(100점) 달성!':'점수가 0점 아래로 내려가 강등 후보!'} 당사자를 제외한 ${voters.length}명이 익명 투표 · ${votedCount}/${voters.length}명 투표함${remaining>0?' · 다음 '+remaining+'건 더 있어요':''}</div>
     ${pendingVotersHtml(voters,ballots)}
     ${iAmEligible?`<div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
         <button class="win-btn blue" id="promoYesBtn">찬성 (${dirLabel})</button>
@@ -3392,8 +3394,8 @@ function renderVoteResultBanner(){
   document.getElementById("closeVoteResultBtn").onclick=()=>{ pushRemote({ vote:null }); };
   document.getElementById("redoVoteBtn").onclick=()=>{
     if(!confirm("BEST/WORST 결과를 취소하고 처음부터 다시 투표할까요?\n(이미 승급·강등이 반영됐다면 그건 자동으로 되돌려지지 않아요)"))return;
-    if(v.resolvedBest){const pl=players.find(p=>p.id===v.resolvedBest);if(pl&&pl.hist.length){const last=pl.hist[pl.hist.length-1];if(last.award==='BEST')last.award=null;}}
-    if(v.resolvedWorst){const pl=players.find(p=>p.id===v.resolvedWorst);if(pl&&pl.hist.length){const last=pl.hist[pl.hist.length-1];if(last.award==='WORST'){last.award=null;
+    if(v.resolvedBest){const pl=players.find(p=>p.id===v.resolvedBest);if(pl&&pl.hist.length){const last=pl.hist[pl.hist.length-1];if(last.award==='BEST'){last.award=null;if(last.lpb){lpAdd(pl,last.pos,-last.lpb);delete last.lpb;}}}}
+    if(v.resolvedWorst){const pl=players.find(p=>p.id===v.resolvedWorst);if(pl&&pl.hist.length){const last=pl.hist[pl.hist.length-1];if(last.award==='WORST'){last.award=null;if(last.lpb){lpAdd(pl,last.pos,-last.lpb);delete last.lpb;}
       // 되돌리기: 방금 이 WORST로 적립된 누적치를 1 되돌림 (2개 누적으로 페널티가 막 예약됐었다면 그것도 취소)
       if(pl.pendingPenalty&&(pl.worstPenaltyProgress||0)===0){pl.pendingPenalty=false;pl.worstPenaltyProgress=1;}
       else if((pl.worstPenaltyProgress||0)>0){pl.worstPenaltyProgress--;}
@@ -3437,8 +3439,8 @@ function recordMatch(winners,losers,shared){
   // push results; award filled in after vote. store lane (pos) + direct opponent id if known (auto mode)
   const entryIds=[];
   const winIds=[],loseIds=[];
-  winners.forEach(m=>{const pl=players.find(p=>p.id===m.player.id);const pos=(m.slot&&m.slot.pos)||null;const opp=(pos&&oppByPos[pos])?oppByPos[pos].l:null;pl.hist.push({result:'W',award:null,pos,opp:opp||null,...champField(pl.id),...statField(pl.id),...sxField(pl.id)});entryIds.push(pl.id);winIds.push(pl.id);});
-  losers.forEach(m=>{const pl=players.find(p=>p.id===m.player.id);const pos=(m.slot&&m.slot.pos)||null;const opp=(pos&&oppByPos[pos])?oppByPos[pos].w:null;pl.hist.push({result:'L',award:null,pos,opp:opp||null,...champField(pl.id),...statField(pl.id),...sxField(pl.id)});entryIds.push(pl.id);loseIds.push(pl.id);});
+  winners.forEach(m=>{const pl=players.find(p=>p.id===m.player.id);const pos=(m.slot&&m.slot.pos)||null;const opp=(pos&&oppByPos[pos])?oppByPos[pos].l:null;pl.hist.push({result:'W',award:null,pos,opp:opp||null,...champField(pl.id),...statField(pl.id),...sxField(pl.id)});lpAdd(pl,pos,LP_WIN);entryIds.push(pl.id);winIds.push(pl.id);});
+  losers.forEach(m=>{const pl=players.find(p=>p.id===m.player.id);const pos=(m.slot&&m.slot.pos)||null;const opp=(pos&&oppByPos[pos])?oppByPos[pos].w:null;pl.hist.push({result:'L',award:null,pos,opp:opp||null,...champField(pl.id),...statField(pl.id),...sxField(pl.id)});lpAdd(pl,pos,LP_LOSS);entryIds.push(pl.id);loseIds.push(pl.id);});
   // append to match log
   if(!state.matchLog)state.matchLog=[];
   state.matchLog.push({ts:Date.now(),win:winIds,lose:loseIds,best:null,worst:null,...(pendingBans?{bn:pendingBans}:{})});
@@ -3470,24 +3472,12 @@ function undoLastMatch(){
 function applyPromotions(ids){
   const msgs=[];
   ids.forEach(id=>{
-    const pl=players.find(p=>p.id===id);if(!pl)return;
-    POSITIONS.forEach(p=>{
-      const laneKey=p.key;if(pl.tiers[laneKey]==null)return;
-      // trailing streak in this lane
-      let streak=0,st=null;
-      for(let i=pl.hist.length-1;i>=0;i--){const h=pl.hist[i];if(h.pos!==laneKey)continue;if(st==null)st=h.result;if(h.result===st)streak++;else break;if(h.streakReset)break;}
-      if(streak>=3&&st==='W'&&pl.tiers[laneKey]>TIER_MIN){
-        const from=pl.tiers[laneKey];pl.tiers[laneKey]=clampTier(from-1);msgs.push('▲ '+pl.name+' — '+p.label+' '+from+'티어 → '+pl.tiers[laneKey]+'티어 승급!');
-        clearLaneStreak(pl,laneKey);
-      }else if(streak>=3&&st==='L'&&pl.tiers[laneKey]<TIER_MAX){
-        const from=pl.tiers[laneKey];pl.tiers[laneKey]=clampTier(from+1);msgs.push('⬇️ '+pl.name+' — '+p.label+' '+from+'티어 → '+pl.tiers[laneKey]+'티어 강등');
-        clearLaneStreak(pl,laneKey);
-      }
-    });
+    const pl=players.find(p=>p.id===id);if(!pl||!pl.hist.length)return;
+    const last=pl.hist[pl.hist.length-1];if(!last.pos)return;
+    const m=lpResolveAuto(pl,last.pos);if(m)msgs.push(m);
   });
   return msgs;
 }
-// mark this lane's recent results as "counted" so they don't re-trigger (neutralize streak)
 function clearLaneStreak(pl,laneKey){
   // flip nothing in W/L (keeps stats), but tag entries so streak recount stops:
   // simplest: insert a break marker by clearing pos-streak via a sentinel flag on last entries of this lane
@@ -3499,23 +3489,11 @@ function clearLaneStreak(pl,laneKey){
 function checkAwardPromotion(pl){
   if(!pl||!pl.hist.length)return null;
   const last=pl.hist[pl.hist.length-1];
-  if(!last.pos)return null;
-  const laneKey=last.pos;
-  if(pl.tiers[laneKey]==null)return null;
+  if(!last.pos||pl.tiers[last.pos]==null)return null;
   if(last.award!=='BEST'&&last.award!=='WORST')return null;
-  let streak=0,st=null;
-  for(let i=pl.hist.length-1;i>=0;i--){const h=pl.hist[i];if(h.pos!==laneKey)continue;if(st==null)st=h.result;if(h.result!==st)break;if(h.streakReset)break;streak++;}
-  const effective=streak+1; // the award itself counts as one extra toward the streak
-  const laneLabel=POSITIONS.find(p=>p.key===laneKey).label;
-  if(last.award==='BEST'&&st==='W'&&effective>=3&&pl.tiers[laneKey]>TIER_MIN){
-    pl.tiers[laneKey]=clampTier(pl.tiers[laneKey]-1);clearLaneStreak(pl,laneKey);
-    return ' '+pl.name+' — '+laneLabel+' BEST 획득으로 조기 승급! → '+pl.tiers[laneKey]+'티어';
-  }
-  if(last.award==='WORST'&&st==='L'&&effective>=3&&pl.tiers[laneKey]<TIER_MAX){
-    pl.tiers[laneKey]=clampTier(pl.tiers[laneKey]+1);clearLaneStreak(pl,laneKey);
-    return ' '+pl.name+' — '+laneLabel+' WORST로 조기 강등 → '+pl.tiers[laneKey]+'티어';
-  }
-  return null;
+  const d=last.award==='BEST'?LP_BEST:LP_WORST;
+  last.lpb=d;lpAdd(pl,last.pos,d);
+  return lpResolveAuto(pl,last.pos);
 }
 function openVote(ids){
   voteState={best:null,worst:null,ids};
