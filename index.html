@@ -3305,6 +3305,7 @@ function finalizeVoteResult(bestId,worstId,winners,losers){
     // show a result banner (who got BEST/WORST) until someone dismisses it — keep winners/losers so a redo can restart voting
     pushRemote({ players: state.players, matchLog: state.matchLog||[], vote:{ active:false, stage:'done', winners:winners||[], losers:losers||[], ballots:{}, round:1, resolvedBest:bestId, resolvedWorst:worstId, promoLog:autoLog } });
   }
+  gameBackup('투표 완료');
 }
 // 승급/강등 투표 1건 처리: 당사자를 제외한 참가자 전원(보통 9명)이 찬성/반대 투표, 과반수로 결정 (홀수라 동률 없음)
 // 승급/강등 1건을 적용 + 다음 후보로 넘기는 걸 하나의 트랜잭션으로 묶음.
@@ -3471,6 +3472,7 @@ function recordMatch(winners,losers,shared){
   // 로컬(수동/경매) 모드는 공유 투표 인프라가 없으니 기존처럼 즉시 자동 적용.
   const changes=shared?[]:applyPromotions(entryIds);
   save();
+  gameBackup('경기 기록');
   if(shared){ pushRemote({ currentMatch: null, currentDraft: null }); startSharedVote(winIds, loseIds); }
   else{ openVote(entryIds); }
   renderRoster();
@@ -3966,6 +3968,28 @@ async function serverBackupMaybe(){
     }
   }catch(e){console.warn('자동 백업 실패(서버 규칙에서 막혀 있을 수 있어요)',e&&e.message);}
 }
+// ===== 경기마다 자동 백업: 경기 기록·BEST/WORST 투표가 끝날 때마다 전체 데이터를 서버에 저장하고 최근 30개만 보관 =====
+const GBK_KEEP=30;
+let gbkBusy=false,gbkAgain=false;
+async function gameBackup(tag){
+  if(!remoteLoaded||(players||[]).length<3)return;
+  if(gbkBusy){gbkAgain=true;return;}
+  gbkBusy=true;
+  try{
+    const ml=state.matchLog||[];
+    const id='gbk_'+Date.now().toString(36);
+    await setDoc(doc(db,'sessions',id),{ts:Date.now(),tag:tag||'',by:myName||'',players:JSON.parse(JSON.stringify(players)),matchLog:JSON.parse(JSON.stringify(ml))});
+    let drop=[];
+    await runTransaction(db,async(tx)=>{
+      const sn=await tx.get(sessionRef);const d=sn.data()||{};
+      const list=[...(d.gbkList||[]),id];drop=[];
+      while(list.length>GBK_KEEP)drop.push(list.shift());
+      tx.update(sessionRef,{gbkList:list});
+    });
+    for(const x of drop){try{await deleteDoc(doc(db,'sessions',x));}catch(e){}}
+  }catch(e){console.warn('경기 백업 실패',e&&e.message);}
+  finally{gbkBusy=false;if(gbkAgain){gbkAgain=false;setTimeout(()=>gameBackup('연속'),300);}}
+}
 const AUDIT_L={'탑':'TOP','정글':'JUG','미드':'MID','원딜':'ADC','서폿':'SUP'};
 function auditReplay(plist,log){
   const ps=JSON.parse(JSON.stringify(plist));
@@ -4032,14 +4056,19 @@ async function devUndoDedupe(){
 }
 async function devRestoreServerBackup(){
   const found=[];
+  // 경기마다 백업(최근 30개)을 먼저, 최신순으로
+  try{
+    const ml=[...((await getDoc(sessionRef)).data()||{}).gbkList||[]].reverse();
+    for(const id of ml){try{const sn=await getDoc(doc(db,'sessions',id));if(sn.exists()){const v=sn.data();const t=new Date(v.ts+9*3600e3).toISOString();found.push({d:id,label:'경기 백업 '+t.slice(5,7)+'/'+t.slice(8,10)+' '+t.slice(11,16)+(v.tag?' ('+v.tag+')':''),players:v.players||[],matchLog:v.matchLog||[]});}}catch(e){}}
+  }catch(e){}
   for(let i=0;i<60;i++){
     const d=kstDay(i);
-    try{const sn=await getDoc(doc(db,'sessions','bk_'+d));if(sn.exists()){const v=sn.data();found.push({d,players:v.players||[],matchLog:v.matchLog||[]});}}catch(e){if(i===0){alert('백업을 읽지 못했어요: '+(e&&e.message||e));return;}}
+    try{const sn=await getDoc(doc(db,'sessions','bk_'+d));if(sn.exists()){const v=sn.data();found.push({d,label:'하루 백업 '+d.slice(4,6)+'/'+d.slice(6),players:v.players||[],matchLog:v.matchLog||[]});}}catch(e){if(i===0&&!found.length){alert('백업을 읽지 못했어요: '+(e&&e.message||e));return;}}
   }
   if(!found.length){alert('서버에 저장된 자동 백업이 아직 없어요. (오늘부터 하루에 한 번씩 쌓여요)');return;}
-  const msg='복구할 백업 번호를 입력하세요:\n'+found.map((f,i)=>(i+1)+') '+f.d.slice(4,6)+'/'+f.d.slice(6)+' — 선수 '+f.players.length+'명, 경기 기록 '+f.matchLog.length+'건').join('\n');
+  const msg='복구할 백업 번호를 입력하세요:\n'+found.map((f,i)=>(i+1)+') '+f.label+' — 선수 '+f.players.length+'명, 경기 기록 '+f.matchLog.length+'건').join('\n');
   const a=parseInt(prompt(msg,'1'),10);const f=found[a-1];if(!f)return;
-  if(!confirm(f.d+' 백업으로 명단과 경기 기록을 되돌릴까요?\n지금 데이터는 덮어써져요.'))return;
+  if(!confirm(f.label+' 백업으로 명단과 경기 기록을 되돌릴까요?\n지금 데이터는 덮어써져요.'))return;
   window.__bootstrapPush=true;
   updateDoc(sessionRef,{players:f.players,matchLog:f.matchLog}).then(()=>alert('복구했어요. 새로고침하면 반영돼요.')).catch(e=>alert('실패했어요: '+(e&&e.message||e))).finally(()=>{window.__bootstrapPush=false;});
 }
