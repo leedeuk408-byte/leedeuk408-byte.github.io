@@ -1988,6 +1988,8 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random
 // 과거 버그로 0티어·7티어처럼 범위를 벗어난 값이 저장된 적이 있어서, 불러올 때마다 항상 1~8로 눌러 담음
 // ---- 승급/강등 점수제: 라인별 점수(pl.lp). 승 +20 / 패 -20 / BEST +30 / WORST -30. 100점 이상이면 승급 투표, 0점 미만이면 강등 투표.
 const LP_WIN=20,LP_LOSS=-20,LP_BEST=30,LP_WORST=-30,LP_UP=100,LP_REJECT_UP=50;
+// BEST/WORST는 승패 점수에 더하는 게 아니라 '대신' 받는 점수: 승(+20) 대신 BEST면 +30, 패(-20) 대신 WORST면 -30 → 승패 점수 위에 얹는 추가분은 +10 / -10
+const LP_BEST_EXTRA=LP_BEST-LP_WIN,LP_WORST_EXTRA=LP_WORST-LP_LOSS;
 function lpOf(pl,lane){return (pl&&pl.lp&&pl.lp[lane])||0;}
 function lpSet(pl,lane,v){pl.lp={...(pl.lp||{}),[lane]:v};}
 function lpAdd(pl,lane,d){if(!lane||!pl||!pl.tiers||pl.tiers[lane]==null)return;lpSet(pl,lane,lpOf(pl,lane)+d);}
@@ -3265,8 +3267,8 @@ function buildPromotionQueue(participantIds){
   return queue;
 }
 function finalizeVoteResult(bestId,worstId,winners,losers){
-  if(bestId){const pl=players.find(p=>p.id===bestId);if(pl&&pl.hist.length){const lh=pl.hist[pl.hist.length-1];lh.award='BEST';lh.lpb=LP_BEST;lpAdd(pl,lh.pos,LP_BEST);}}
-  if(worstId){const pl=players.find(p=>p.id===worstId);if(pl&&pl.hist.length){const lh=pl.hist[pl.hist.length-1];lh.award='WORST';lh.lpb=LP_WORST;lpAdd(pl,lh.pos,LP_WORST);registerWorstForPenalty(pl);}}
+  if(bestId){const pl=players.find(p=>p.id===bestId);if(pl&&pl.hist.length){const lh=pl.hist[pl.hist.length-1];lh.award='BEST';lh.lpb=LP_BEST_EXTRA;lpAdd(pl,lh.pos,LP_BEST_EXTRA);}}
+  if(worstId){const pl=players.find(p=>p.id===worstId);if(pl&&pl.hist.length){const lh=pl.hist[pl.hist.length-1];lh.award='WORST';lh.lpb=LP_WORST_EXTRA;lpAdd(pl,lh.pos,LP_WORST_EXTRA);registerWorstForPenalty(pl);}}
   if(state.matchLog&&state.matchLog.length){const last=state.matchLog[state.matchLog.length-1];last.best=bestId;last.worst=worstId;}
   // 승급/강등 조건을 채운 사람이 있으면 당사자를 제외한 나머지(보통 9명) 투표로 순서대로 결정
   const participantIds=[...(winners||[]),...(losers||[])];
@@ -3491,7 +3493,7 @@ function checkAwardPromotion(pl){
   const last=pl.hist[pl.hist.length-1];
   if(!last.pos||pl.tiers[last.pos]==null)return null;
   if(last.award!=='BEST'&&last.award!=='WORST')return null;
-  const d=last.award==='BEST'?LP_BEST:LP_WORST;
+  const d=last.award==='BEST'?LP_BEST_EXTRA:LP_WORST_EXTRA;
   last.lpb=d;lpAdd(pl,last.pos,d);
   return lpResolveAuto(pl,last.pos);
 }
