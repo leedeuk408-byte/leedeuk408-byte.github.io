@@ -1722,6 +1722,7 @@ onSnapshot(sessionRef, (snap)=>{
   remote.vote = data.vote || null;
   remote.tierSurvey = data.tierSurvey || null;
   remote.tierAdj = data.tierAdj || null;
+  try{lpMigrateOnce(data);}catch(e){console.warn('lp migrate',e);}
   remote.currentAuction = data.currentAuction || null;
   remote.currentDraft = data.currentDraft || null;
   remote.riotImported = data.riotImported || [];
@@ -1758,6 +1759,24 @@ onSnapshot(sessionRef, (snap)=>{
 // refresh the clock-offset ping once on load (in case the doc already existed and the bootstrap branch above didn't run)
 [300,1500,3500,7000].forEach(ms=>setTimeout(sendClockPing, ms));
 
+// 점수제 도입 1회 초기화: 모든 선수의 라인 점수를 50점으로, 진행 중이던 연승·연패는 0으로 (개발자가 처음 접속할 때 한 번만)
+function lpMigrateOnce(data){
+  if(data.lpInit||window.__lpMig||myName!==DEV_NAME||!devUnlocked()||!(data.players||[]).length)return;
+  window.__lpMig=true;
+  runTransaction(db,async(tx)=>{
+    const sn=await tx.get(sessionRef);const d=sn.data()||{};
+    if(d.lpInit)return false;
+    const ps=(d.players||[]).map(p=>{
+      const lp={...(p.lp||{})},tiers=p.tiers||{};
+      Object.keys(tiers).forEach(k=>{if(tiers[k]!=null)lp[k]=LP_START;});
+      const hist=[...(p.hist||[])];const seen=new Set();
+      for(let i=hist.length-1;i>=0;i--){const k=hist[i].pos;if(!k||seen.has(k))continue;seen.add(k);hist[i]={...hist[i],streakReset:true};}
+      return {...p,lp,hist};
+    });
+    tx.update(sessionRef,{players:ps,lpInit:true});
+    return true;
+  }).then(done=>{if(done)alert('점수제를 시작했어요. 모든 선수의 라인 점수를 50점으로, 연승·연패는 0으로 초기화했어요. (새로고침하면 반영돼요)');}).catch(e=>{window.__lpMig=false;console.warn('lp migrate fail',e);});
+}
 const POSITIONS=[
   {key:"TOP",label:"탑"},{key:"JUG",label:"정글"},{key:"MID",label:"미드"},
   {key:"ADC",label:"원딜"},{key:"SUP",label:"서폿"}];
@@ -1987,10 +2006,10 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random
 // history: array of {result:'W'|'L', award:'BEST'|'WORST'|null}, newest last
 // 과거 버그로 0티어·7티어처럼 범위를 벗어난 값이 저장된 적이 있어서, 불러올 때마다 항상 1~8로 눌러 담음
 // ---- 승급/강등 점수제: 라인별 점수(pl.lp). 승 +20 / 패 -20 / BEST +30 / WORST -30. 100점 이상이면 승급 투표, 0점 미만이면 강등 투표.
-const LP_WIN=20,LP_LOSS=-20,LP_BEST=30,LP_WORST=-30,LP_UP=100,LP_REJECT_UP=50;
+const LP_WIN=20,LP_LOSS=-20,LP_BEST=30,LP_WORST=-30,LP_UP=100,LP_REJECT_UP=50,LP_START=50; // 처음(점수 기록이 없을 때) 시작 점수는 50
 // BEST/WORST는 승패 점수에 더하는 게 아니라 '대신' 받는 점수: 승(+20) 대신 BEST면 +30, 패(-20) 대신 WORST면 -30 → 승패 점수 위에 얹는 추가분은 +10 / -10
 const LP_BEST_EXTRA=LP_BEST-LP_WIN,LP_WORST_EXTRA=LP_WORST-LP_LOSS;
-function lpOf(pl,lane){return (pl&&pl.lp&&pl.lp[lane])||0;}
+function lpOf(pl,lane){const v=pl&&pl.lp?pl.lp[lane]:null;return v==null?LP_START:v;}
 function lpSet(pl,lane,v){pl.lp={...(pl.lp||{}),[lane]:v};}
 function lpAdd(pl,lane,d){if(!lane||!pl||!pl.tiers||pl.tiers[lane]==null)return;lpSet(pl,lane,lpOf(pl,lane)+d);}
 // 투표 없이 바로 적용하는 로컬(수동) 모드용
