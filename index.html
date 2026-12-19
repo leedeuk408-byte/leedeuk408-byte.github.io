@@ -5479,6 +5479,9 @@ function renderSeriesPanel(){
   const w=sr.wins||[0,0],games=sr.games||[],done=sr.status==='done';
   const cm=remote.currentMatch,playing=cm&&cm.seriesId===sr.id;
   const nm=id=>escapeHtml(seriesPlayerName(id));
+  // 점수는 '지금 진영' 기준: 진영을 바꿨으면 이긴 팀의 승수가 지금 그 팀 진영(블루/레드)에 찍힘. 시리즈 종료 후엔 시작팀 기준
+  const curFlip=done?0:((playing?cm.seriesFlip:sr.flip)?1:0);
+  const sw=[w[0^curFlip],w[1^curFlip]];
   const winner=done?(w[0]>w[1]?'블루 시작팀':(w[1]>w[0]?'레드 시작팀':'무승부')):'';
   const gameRows=games.map(g=>{
     const chips=[0,1].map(t=>'<span class="sr-team t'+t+'">'+(sr.assignments||[]).filter(a=>a.team===t).sort((a,b)=>posIndex[a.pos]-posIndex[b.pos]).map(a=>g.champs&&g.champs[a.id]?chImg(g.champs[a.id],'sr-img'):'<i class="sr-img sr-none" data-n="'+g.n+'" data-pid="'+a.id+'" title="눌러서 챔피언 채우기 (라이엇 ID가 있으면 롤 기록에서 자동)" style="cursor:pointer">?</i>').join('')+'</span>').join('<b class="sr-vs">vs</b>');
@@ -5514,9 +5517,9 @@ function renderSeriesPanel(){
     return '<details class="sr-lanes" id="srLaneDet"'+(window.__srLaneOpen?' open':'')+'><summary>라인 바꾸기 <small>· 지금 블루 '+Number(sr.sumA||0).toFixed(1)+' : 레드 '+Number(sr.sumB||0).toFixed(1)+(cap!=null?' · 팀 점수 최대 '+cap.toFixed(1):'')+' · 다음 판부터 적용</small></summary>'+hint+'<div class="sr-lcols">'+col(0)+col(1)+'</div></details>';
   })():'';
   box.innerHTML='<div class="card sr-card"><div class="sr-head"><div><span class="sr-eyebrow">FEARLESS · BEST OF '+(sr.bestOf||3)+'</span><h3>'+(done?'시리즈 종료 · '+winner+' 승리':'피어리스 '+(sr.bestOf||3)+'판 '+Math.ceil((sr.bestOf||3)/2)+'선')+'</h3></div>'
-    +'<div class="sr-score"><span class="t0">'+w[0]+'</span><i>:</i><span class="t1">'+w[1]+'</span></div></div>'
+    +'<div class="sr-score"><span class="t0">'+sw[0]+'</span><i>:</i><span class="t1">'+sw[1]+'</span></div></div>'
     +(sr.v2&&!done?'<div class="sr-note" style="margin:-4px 0 8px">전적·포인트·BEST/WORST 투표는 <b>시리즈가 끝날 때 한 번만</b> 반영돼요 (이긴 팀 1승 · 진 팀 1패)</div>':'')
-    +(games.length?'<div class="sr-note" style="margin:-4px 0 8px;text-align:right">점수는 처음 진영 기준 (블루 시작팀 : 레드 시작팀)</div>':'')
+    +(games.length?'<div class="sr-note" style="margin:-4px 0 8px;text-align:right">'+(done?'점수는 시작 진영 기준 (블루 시작팀 : 레드 시작팀)':'점수는 지금 진영 기준 (블루 : 레드)')+'</div>':'')
     +(gameRows?'<div class="sr-games">'+gameRows+'</div>':'')
     +'<div class="sr-lockhead">잠긴 챔피언 <b>'+(sr.used||[]).length+'</b>개 <small>· 다음 판에 양 팀 모두 사용 불가</small></div>'
     +(lock?'<div class="sr-locks">'+lock+'</div>':'<div class="sr-note">아직 쓴 챔피언이 없어요. 1판을 롤 결과 자동 가져오기로 기록하면 여기에 잠겨요.</div>')
