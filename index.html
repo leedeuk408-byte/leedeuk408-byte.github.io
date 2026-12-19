@@ -5619,15 +5619,7 @@ document.addEventListener('click',e=>{
   if(!confirm('블루 팀과 레드 팀의 진영을 서로 바꿀까요?\n팀원·라인은 그대로, 진영만 바뀌어요.'))return;
   const asg=(cm.assignments||[]).map(a=>({...a,team:a.team^1}));
   const upd={'currentMatch.assignments':asg,'currentMatch.sumA':cm.sumB,'currentMatch.sumB':cm.sumA};
-  if(cm.seriesId){
-    const sr0=remote.series;
-    if(sr0&&sr0.id===cm.seriesId&&!(sr0.games||[]).length){
-      // 1판 시작 전에 진영을 바로잡는 경우: '시작 진영' 기준 자체를 바꿔서 라벨(블루/레드 시작팀)이 실제 1판 진영과 맞게
-      upd['series.assignments']=(sr0.assignments||[]).map(a=>({...a,team:a.team^1}));
-      upd['series.sumA']=sr0.sumB;upd['series.sumB']=sr0.sumA;
-      if(sr0.baseA!=null||sr0.baseB!=null){upd['series.baseA']=sr0.baseB;upd['series.baseB']=sr0.baseA;}
-    }else upd['currentMatch.seriesFlip']=cm.seriesFlip?0:1;
-  }
+  if(cm.seriesId)upd['currentMatch.seriesFlip']=cm.seriesFlip?0:1;
   pushRemote(upd);
   auditPush([{t:'match',msg:'진영 교체 (블루↔레드)'+(cm.seriesId?' · 피어리스 '+(cm.seriesGame||1)+'판':'')}]);
 });
