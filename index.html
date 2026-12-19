@@ -5435,7 +5435,7 @@ function seriesRecordGame(winners){
   const done=wins[0]>=need||wins[1]>=need||games.length>=bo;
   const next={...sr,games,used,violations:viol,wins,flip,status:done?'done':'active'};
   pushRemote({series:next});
-  auditPush([{t:'match',msg:'피어리스 '+n+'판 종료 · '+(winTeam===0?'블루':'레드')+' 진영 승 ['+(winGrp===0?'블루':'레드')+' 시작팀] ('+wins[0]+':'+wins[1]+')'+(done?' · 시리즈 종료':'')+(viol.length>(sr.violations||[]).length?' · 이미 쓴 챔피언 사용 감지':'')}]);
+  auditPush([{t:'match',msg:'피어리스 '+n+'판 종료 · '+(winTeam===0?'블루':'레드')+' 진영 승 ['+(winGrp===0?'1팀':'2팀')+'] ('+wins[0]+':'+wins[1]+')'+(done?' · 시리즈 종료':'')+(viol.length>(sr.violations||[]).length?' · 이미 쓴 챔피언 사용 감지':'')}]);
   if(!sr.v2)return null; // 이전 방식으로 시작한 시리즈는 판마다 기록
   const serGrp=wins[0]>wins[1]?0:(wins[1]>wins[0]?1:winGrp);
   const mk=a=>({slot:{pos:a.pos},player:{id:a.id}});
@@ -5479,13 +5479,10 @@ function renderSeriesPanel(){
   const w=sr.wins||[0,0],games=sr.games||[],done=sr.status==='done';
   const cm=remote.currentMatch,playing=cm&&cm.seriesId===sr.id;
   const nm=id=>escapeHtml(seriesPlayerName(id));
-  // 점수는 '지금 진영' 기준: 진영을 바꿨으면 이긴 팀의 승수가 지금 그 팀 진영(블루/레드)에 찍힘. 시리즈 종료 후엔 시작팀 기준
-  const curFlip=done?0:((playing?cm.seriesFlip:sr.flip)?1:0);
-  const sw=[w[0^curFlip],w[1^curFlip]];
-  const winner=done?(w[0]>w[1]?'블루 시작팀':(w[1]>w[0]?'레드 시작팀':'무승부')):'';
+  const winner=done?(w[0]>w[1]?'1팀':(w[1]>w[0]?'2팀':'무승부')):'';
   const gameRows=games.map(g=>{
     const chips=[0,1].map(t=>'<span class="sr-team t'+t+'">'+(sr.assignments||[]).filter(a=>a.team===t).sort((a,b)=>posIndex[a.pos]-posIndex[b.pos]).map(a=>g.champs&&g.champs[a.id]?chImg(g.champs[a.id],'sr-img'):'<i class="sr-img sr-none" data-n="'+g.n+'" data-pid="'+a.id+'" title="눌러서 챔피언 채우기 (라이엇 ID가 있으면 롤 기록에서 자동)" style="cursor:pointer">?</i>').join('')+'</span>').join('<b class="sr-vs">vs</b>');
-    const grp=g.winGrp!=null?g.winGrp:g.winTeam;return '<div class="sr-game"><span class="sr-n">'+g.n+'판</span>'+chips+'<span class="sr-win t'+grp+'">'+(grp===0?'블루':'레드')+' 시작팀 승'+(g.flip?' (진영 교체)':'')+'</span><button type="button" class="icon-btn sr-fix" data-n="'+g.n+'" style="text-decoration:underline;color:var(--ink-dim);font-size:11px;margin-left:6px">승패 수정</button></div>';}).join('');
+    const grp=g.winGrp!=null?g.winGrp:g.winTeam;return '<div class="sr-game"><span class="sr-n">'+g.n+'판</span>'+chips+'<span class="sr-win t'+grp+'">'+(grp===0?'1팀':'2팀')+' 승 · '+(g.winTeam===0?'블루':'레드')+' 진영'+'</span><button type="button" class="icon-btn sr-fix" data-n="'+g.n+'" style="text-decoration:underline;color:var(--ink-dim);font-size:11px;margin-left:6px">승패 수정</button></div>';}).join('');
   const lock=(sr.used||[]).map(u=>'<span class="sr-lock t'+u.team+'" title="'+escapeHtml(chName(u.champ))+' · '+u.game+'판 · '+nm(u.by)+'">'+chImg(u.champ,'sr-img')+'<em>'+u.game+'</em></span>').join('');
   const viol=(sr.violations||[]).map(v=>'<div class="sr-viol">'+v.game+'판 · '+nm(v.by)+' — 이미 쓴 '+escapeHtml(chName(v.champ))+' 사용</div>').join('');
   const canNext=!done&&!cm&&!(remote.vote&&remote.vote.active)&&games.length<(sr.bestOf||3);
@@ -5510,16 +5507,16 @@ function renderSeriesPanel(){
         return '<button type="button" class="sr-sw ok" data-pid="'+a.id+'"><b>'+nm(a.id)+'</b><span>↔ '+lab(a.pos)+' 교체 · 블루 '+r.sA.toFixed(1)+' : 레드 '+r.sB.toFixed(1)+'</span></button>';
       }).join('');
       const none=(sel&&selA.team===t&&!any)?'<div class="sr-note">교체할 수 있는 선수가 없어요</div>':'';
-      return '<div class="sr-lcol"><b class="t'+t+'">'+(t===0?'블루 시작팀':'레드 시작팀')+'</b>'+html+none+'</div>';
+      return '<div class="sr-lcol"><b class="t'+t+'">'+(t===0?'1팀':'2팀')+'</b>'+html+none+'</div>';
     };
     const cap=(()=>{const bA=sr.baseA!=null?sr.baseA:sr.sumA,bB=sr.baseB!=null?sr.baseB:sr.sumB;return (bA!=null&&bB!=null)?Math.max(bA,bB)+0.5:null;})();
     const hint=sel?'<div class="sr-note" style="margin:8px 0 0">교체할 선수를 누르세요 · 가능한 선수만 보여요 · <button type="button" class="icon-btn" id="srSwCancel" style="text-decoration:underline">선택 취소</button></div>':'<div class="sr-note" style="margin:8px 0 0">바꾸고 싶은 선수를 먼저 누르세요 → 교체 가능한 선수만 나와요</div>';
     return '<details class="sr-lanes" id="srLaneDet"'+(window.__srLaneOpen?' open':'')+'><summary>라인 바꾸기 <small>· 지금 블루 '+Number(sr.sumA||0).toFixed(1)+' : 레드 '+Number(sr.sumB||0).toFixed(1)+(cap!=null?' · 팀 점수 최대 '+cap.toFixed(1):'')+' · 다음 판부터 적용</small></summary>'+hint+'<div class="sr-lcols">'+col(0)+col(1)+'</div></details>';
   })():'';
   box.innerHTML='<div class="card sr-card"><div class="sr-head"><div><span class="sr-eyebrow">FEARLESS · BEST OF '+(sr.bestOf||3)+'</span><h3>'+(done?'시리즈 종료 · '+winner+' 승리':'피어리스 '+(sr.bestOf||3)+'판 '+Math.ceil((sr.bestOf||3)/2)+'선')+'</h3></div>'
-    +'<div class="sr-score"><span class="t0">'+sw[0]+'</span><i>:</i><span class="t1">'+sw[1]+'</span></div></div>'
+    +'<div class="sr-score"><small style="font-size:11px;opacity:.7;margin-right:4px">1팀</small><span class="t0">'+w[0]+'</span><i>:</i><span class="t1">'+w[1]+'</span><small style="font-size:11px;opacity:.7;margin-left:4px">2팀</small></div></div>'
     +(sr.v2&&!done?'<div class="sr-note" style="margin:-4px 0 8px">전적·포인트·BEST/WORST 투표는 <b>시리즈가 끝날 때 한 번만</b> 반영돼요 (이긴 팀 1승 · 진 팀 1패)</div>':'')
-    +(games.length?'<div class="sr-note" style="margin:-4px 0 8px;text-align:right">'+(done?'점수는 시작 진영 기준 (블루 시작팀 : 레드 시작팀)':'점수는 지금 진영 기준 (블루 : 레드)')+'</div>':'')
+    +(games.length?'<div class="sr-note" style="margin:-4px 0 8px;text-align:right">'+'점수는 팀 기준 (1팀 : 2팀) · 블루/레드는 그 판의 진영'+'</div>':'')
     +(gameRows?'<div class="sr-games">'+gameRows+'</div>':'')
     +'<div class="sr-lockhead">잠긴 챔피언 <b>'+(sr.used||[]).length+'</b>개 <small>· 다음 판에 양 팀 모두 사용 불가</small></div>'
     +(lock?'<div class="sr-locks">'+lock+'</div>':'<div class="sr-note">아직 쓴 챔피언이 없어요. 1판을 롤 결과 자동 가져오기로 기록하면 여기에 잠겨요.</div>')
@@ -5605,13 +5602,13 @@ document.addEventListener('click',e=>{
   const sr=remote.series;if(!sr)return;
   const n=parseInt(b.dataset.n,10);const g=(sr.games||[]).find(x=>x.n===n);if(!g)return;
   const cur=g.winGrp!=null?g.winGrp:g.winTeam;
-  if(!confirm(n+'판 승리를 '+(cur===0?'블루':'레드')+' 시작팀 → '+(cur===0?'레드':'블루')+' 시작팀으로 바꿀까요?\n(전적·포인트는 바뀌지 않고 피어리스 점수만 고쳐요)'))return;
+  if(!confirm(n+'판 승리를 '+(cur===0?'1팀':'2팀')+' 승 → '+(cur===0?'2팀':'1팀')+' 승으로 바꿀까요?\n(전적·포인트는 바뀌지 않고 피어리스 점수만 고쳐요)'))return;
   const games=sr.games.map(x=>x.n===n?{...x,winGrp:1-cur,winTeam:(1-cur)^(x.flip?1:0)}:x);
   const wins=[0,0];games.forEach(x=>wins[x.winGrp!=null?x.winGrp:x.winTeam]++);
   const need=Math.ceil((sr.bestOf||3)/2);
   const done=wins[0]>=need||wins[1]>=need||games.length>=(sr.bestOf||3);
   pushRemote({series:{...sr,games,wins,status:done?'done':'active'}});
-  auditPush([{t:'match',msg:'피어리스 '+n+'판 승팀 수정 → '+(cur===0?'레드':'블루')+' 시작팀 ('+wins[0]+':'+wins[1]+')'}]);
+  auditPush([{t:'match',msg:'피어리스 '+n+'판 승팀 수정 → '+(cur===0?'2팀':'1팀')+' 승 ('+wins[0]+':'+wins[1]+')'}]);
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('#swapSidesBtn');if(!b)return;
