@@ -1650,7 +1650,9 @@ function pushRemote(partial){
   if(partial&&partial.players!==undefined&&!window.__bootstrapPush){
     const allowDel=window.__deleteIds||[],replaceOk=!!window.__allowReplace;
     const addRid=window.__riotAdd||null;
-    runTransaction(db,async(tx)=>{
+    // 동시에 여러 기기가 저장하면 트랜잭션이 충돌(failed-precondition/aborted)할 수 있어서, 최신 데이터를 다시 읽고 자동 재시도
+    const txRun=(fn)=>{let n=0;const go=()=>runTransaction(db,fn).catch(e=>{const m=String(e&&e.message||'');if(n++<5&&((e&&(e.code==='failed-precondition'||e.code==='aborted'))||/base version|aborted|contention/i.test(m)))return new Promise(r=>setTimeout(r,300*n+Math.random()*400)).then(go);throw e;});return go();};
+    txRun(async(tx)=>{
       const sn=await tx.get(sessionRef);const d=sn.data()||{};const sp=d.players||[];
       if(sp.length>=3&&!replaceOk){
         const ids=new Set((partial.players||[]).map(x=>x.id));
